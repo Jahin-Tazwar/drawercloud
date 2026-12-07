@@ -21,6 +21,7 @@ Turn the old Android phones in your drawer into a private, end-to-end encrypted 
 | `node/phase1/` | The Ente stack: Postgres setup, versitygw + museum build/config/supervisor, SSH config, nightly encrypted backups, health checks and alerts |
 | [PROGRESS.md](PROGRESS.md) | The build log: every step, every OEM quirk found, and how it was fixed |
 | [DECISIONS.md](DECISIONS.md) | Settled design decisions and why |
+| [RUNBOOK.md](RUNBOOK.md) | Day-to-day operation: what each alert means and what to do, restarts, updates, adding a node |
 | [BACKUP.md](BACKUP.md) | What is backed up where, the restore drill, disaster recovery |
 | [RESEARCH.md](RESEARCH.md), [RESEARCH-2.md](RESEARCH-2.md) | Background research: keeping Android nodes alive, choosing Ente, storage design |
 | `docs/` | Project site (GitHub Pages) |
