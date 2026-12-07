@@ -1,0 +1,19 @@
+# Decisions
+
+Settled choices and their reasons. Don't reopen these without new information. Items marked **Proposed** are not yet confirmed.
+
+| # | Date | Decision | Why |
+|---|---|---|---|
+| D1 | 2026-12-02 | Android phones are the storage. Zero cost. No PC at runtime. A Cloudflare free-tier coordinator handles metadata. | User requirement. Replaces the earlier Nextcloud-on-PC plan. |
+| D2 | 2026-12-04 | The MVP runs on **one** storage node: an **itel A50** (Android 14 Go edition, 64 GB, "4 GB" RAM to be verified). The design allows N nodes, with no hardcoded limit. | The 128 GB phone is unavailable. Nodes are added later without a redesign. |
+| D3 | 2026-12-04 | Library sizes: about 7–8 GB per user, about 16 GB total. A full migration fits on one node. | User-supplied. |
+| D4 | 2026-12-04 | "Upload only while charging" is **not required**. | User decision. It was a battery-comfort option on client phones, not a need. Removes the one gap Ente had. |
+| D5 | 2026-12-04 | Google Photos (and the Takeout archive) **stays the second copy** until a second node **and** a tested off-site backup exist. | With a single node, every file exists exactly once (RESEARCH-2 §5). |
+| D6 | 2026-12-05 | Using the PC **once** for the Google Takeout download and import is acceptable. | User decision. It is a one-time migration step, not a runtime dependency. |
+| D7 | 2026-12-05 | The user's **personal** nodes may run a replaced OS (custom ROM or Linux) where the hardware allows it. The open-source project must **never require** this: stock Android must remain a supported node platform. | User decision. A second old phone was found (model unknown, still charging). |
+| D8 | 2026-12-07 | **Nightly Ente DB backup** (pg_dump + server config/secrets), encrypted with **age** to a public key on the itel. The private key exists **only in Bitwarden**. It goes to **two places**: the realme (over Tailscale, with an SSH key locked to `receive-backup.sh`) and **Google Drive** (rclone, `drive.file` scope). Retention: 14 nightly + monthly for ~13 months. | The DB holds the wrapped file keys: losing it makes every photo undecryptable. The realme guards against the itel dying; Drive guards against losing the house. User decision; Drive was chosen after it was clarified that pooling ≠ backup. |
+| D9 | 2026-12-07 | **No unlimited quotas.** Each Ente user gets a fixed storage limit (to be set), not "no limit". | The disk (~45 GB) is shared with Postgres; a full disk risks corrupting the key database. |
+| D10 | 2026-12-07 | The project is named **drawercloud**. Public repo `github.com/Jahin-Tazwar/drawercloud`; site at `jahin-tazwar.github.io/drawercloud` (GitHub Pages from `docs/`). Project files are published only after a review that removes personal details (IPs, serials, user IDs, emails). | The user asked for a good name for the planned open-source repo. A public home page and privacy policy were required to publish the Google OAuth client. |
+| D11 | 2026-12-07 | **Alerting:** push notifications via **ntfy** (ntfy.sh, private random topic, app on the owner's phone). Dead-node detection via **healthchecks.io** (free plan): each node checks in every 5 min (`<node>-alive`), plus the nightly backup (`itel-backup`); missing check-ins alert through healthchecks' ntfy integration. Messages never contain secrets or personal data. | User choice. A node can't report its own death, so an outside watcher is needed; this works even if the whole house is offline. It may later move into the Cloudflare coordinator. |
+| P1 | 2026-12-04 | **Proposed:** Ente for photos (museum + Postgres on the phone); an S3 gateway (versitygw) as the stable seam; a custom pool backend later; Tailscale for networking. | RESEARCH-2 §0–§2. Confirm after Phase 0 shows the phone can run it. |
+| P2 | 2026-12-04 | **Proposed:** Immich is rejected for this hardware. | It needs 4–6 GB RAM, Docker, VectorChord and local-filesystem storage (RESEARCH-2 §3). |
