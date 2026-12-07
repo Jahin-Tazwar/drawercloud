@@ -225,9 +225,17 @@ Research is complete: see [RESEARCH.md](RESEARCH.md). The recommendation is a Cl
     - **Result:** 3,888 files / 8.4 GB imported. Locked Folder photos came along in the Takeout; the user hid them in Ente (Hide → visible only behind device unlock on the phone). Takeout files deleted from the PC afterwards.
     - **Camera backup re-uploaded duplicates.** Ente only skips byte-identical files, and Google's exported copies differ from the phone originals (compression and/or rewritten metadata). The user removed duplicates by hand and emptied the trash: **2,208 files / 5.2 GB** remain (10 GB quota). Freed objects are erased from disk 45 days later.
     - Google Photos stays the second copy of the photos (D5); the nightly backup covers the database, not the photo files.
-  - **Open issue: Postgres connection slots.** `max_connections = 20` (low-RAM tuning) but museum's pool allows up to 80–100 open / 50 idle (`cmd/museum/main.go`). During the import museum held 17 connections and `pguser` was refused ("remaining connection slots are reserved for roles with the SUPERUSER attribute"). No visible failures yet; backups are unaffected (`pg_dump` runs as the superuser). Planned fix: patch the pool to ~15 in `build-museum.sh`, rebuild, restart.
-  3. Sign up user 2.
-  4. Remove the hardcoded codes, `disable-registration: true`, set `internal.admins`, decide per-user quotas.
+  - **Open issue: Postgres connection slots.** `max_connections = 20` (low-RAM tuning) but museum's pool allows up to 80–100 open / 50 idle (`cmd/museum/main.go`). During the import museum held 17 connections and `pguser` was refused ("remaining connection slots are reserved for roles with the SUPERUSER attribute"). No visible failures yet; backups are unaffected (`pg_dump` runs as the superuser).
+    - **Fixed 2026-12-08** (pool plan, Task 1):
+      - `build-museum.sh` caps the pools at 6 + 3 open (2 + 1 idle).
+      - Postgres raised to `max_connections = 30` via `ALTER SYSTEM`, which goes to `postgresql.auto.conf`; undo with `ALTER SYSTEM RESET`. That leaves room for a second (test) museum.
+      - After the restart: `pguser` holds 4 connections, the password login works, and CORS was re-applied (200).
+    - Still to confirm: ≤ 9 connections during a real upload.
+  3. **User 2 signed up** (the brother's iPhone 13 Pro, on the owner's tailnet, with Ente "VPN On Demand"). His quota is 20 GB (D17). The backup was paused at 1.6 GB of ~14 GB on 2026-12-08, because iOS needs the Ente app open to upload.
+  4. Remove the hardcoded codes, `disable-registration: true`, set `internal.admins`. Quotas are decided (D17).
+- **Storage pool:**
+  - Design and plan approved: [design/2026-12-07-storage-pool-design.md](design/2026-12-07-storage-pool-design.md) and [design/2026-12-08-storage-pool-plan.md](design/2026-12-08-storage-pool-plan.md), decisions D12–D17.
+  - Tasks 0–1 are done. Go 1.27.4 is installed on the PC.
 
 **Current: the 7-day uptime test, run 4, on permanent power. Started 2026-12-07 14:16 (+0600), ends ~2026-12-14 14:16.**
 - **Power:** both phones are off the PC and on the user's permanent chargers.
@@ -267,8 +275,8 @@ Nothing is installed or deployed yet. We were preparing Windows to run Linux con
 
 (Updated 2026-12-07; the Windows/WSL task below this line of history is superseded by the phone-node architecture.)
 1. **The 7-day uptime test is running** (since 2026-12-07 14:16). Check it at day 1 (~2026-12-08) and day 7 (~2026-12-14) with `bash node/phase0/check-uptime.sh`.
-2. **Cap museum's database pool** (see "Open issue: Postgres connection slots" above), at a time when nothing is uploading.
-3. **User 2 (brother):** Tailscale + Ente on his phone, sign up, then close registration and set per-user quotas.
+2. **Storage pool, Task 2: the owner's Go warm-up.** Do *A Tour of Go*, then the two exercises in `learn/` (see the plan). Then Task 3.
+3. **Lockdown:** remove the hardcoded codes, `disable-registration: true`, set `internal.admins`. Do this after user 2's backup finishes.
 
 ## Open questions
 

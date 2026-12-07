@@ -19,6 +19,8 @@ else
   # --auth-local=trust: socket logins for Termux's own user; --auth-host=scram-sha-256: TCP needs a password
   initdb -D "$PGDATA" --auth-local=trust --auth-host=scram-sha-256 --encoding=UTF8 --locale=C >/dev/null
   # Low-RAM tuning (itel: ~2 GB free; whole Ente stack should stay < 1 GB).
+  # max_connections 30: two museums (build-museum.sh caps each at 9) + psql/backups. An existing
+  # node is raised with: psql -d ente_db -c "ALTER SYSTEM SET max_connections = 30" + Postgres restart.
   # Durability settings (fsync, synchronous_commit, full_page_writes) stay at their safe defaults:
   # this database holds the photo encryption keys.
   cat >> "$PGDATA/postgresql.conf" <<'EOF'
@@ -26,7 +28,7 @@ else
 # --- personal-cloud (setup-postgres.sh) ---
 listen_addresses = '127.0.0.1'
 port = 5432
-max_connections = 20
+max_connections = 30
 shared_buffers = 64MB
 work_mem = 4MB
 maintenance_work_mem = 32MB

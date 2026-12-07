@@ -13,6 +13,14 @@ cd ~/src/ente/server
 sed -i 's|Addr: ":2112"|Addr: "127.0.0.1:2112"|' cmd/museum/main.go
 grep -q 'Addr: "127.0.0.1:2112"' cmd/museum/main.go || { echo "metrics patch did not apply - check main.go"; exit 1; }
 
+# Local patch 2: museum's two database pools allow 80 + 100 open (50 + 50 idle) connections, far
+# beyond this node's max_connections = 30 (low-RAM tuning). Cap them at 6 + 3 open (2 + 1 idle), so
+# two museums (production + the pool test museum) fit, with room left for psql and backups.
+# SetMaxIdleConns(50) appears twice, so each edit is anchored on the line after it. Idempotent.
+sed -i '/db\.SetMaxIdleConns(50)/{N;s/SetMaxIdleConns(50)\(\n\tdb\.SetMaxOpenConns\)(80)/SetMaxIdleConns(2)\1(6)/;s/SetMaxIdleConns(50)\(\n\tdb\.SetMaxOpenConns\)(100)/SetMaxIdleConns(1)\1(3)/}' cmd/museum/main.go
+[ "$(grep -cE 'SetMaxIdleConns\((2|1)\)|SetMaxOpenConns\((6|3)\)' cmd/museum/main.go)" = 4 ] \
+  || { echo "DB pool patch did not apply - check main.go"; exit 1; }
+
 echo "building museum at $(git -C ~/src/ente log -1 --format='%h %cs')"
 start=$(date +%s)
 CGO_ENABLED=1 GOFLAGS=-p=2 go build -trimpath -ldflags "-s -w" -o museum ./cmd/museum
