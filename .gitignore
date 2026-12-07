@@ -20,3 +20,6 @@ Thumbs.db
 
 # Tool-generated folders
 .impeccable/
+
+# Go warm-up exercises (personal, not part of the project)
+learn/
