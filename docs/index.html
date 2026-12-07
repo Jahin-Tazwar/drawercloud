@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>drawercloud</title>
+<style>
+  body { font: 17px/1.6 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1.25rem; color: #1d1d1f; }
+  h1 { font-size: 2rem; margin-bottom: .25rem; }
+  .tag { color: #555; margin-top: 0; }
+  a { color: #0a58ca; }
+  footer { margin-top: 3rem; font-size: .9rem; color: #666; }
+</style>
+</head>
+<body>
+<h1>drawercloud</h1>
+<p class="tag">Turn the old Android phones in your drawer into a private, end-to-end encrypted photo cloud.</p>
+
+<h2>What it is</h2>
+<ul>
+  <li><strong>Storage nodes:</strong> old Android phones running Termux. They run on stock Android, with no root needed.</li>
+  <li><strong>Photos:</strong> a self-hosted <a href="https://ente.io">Ente</a> server on the phone. Photos are encrypted on your own devices before upload, so the storage phones only ever hold encrypted data.</li>
+  <li><strong>Access:</strong> through <a href="https://tailscale.com">Tailscale</a> only. Nothing is exposed to the public internet.</li>
+  <li><strong>Backups:</strong> the server's database is encrypted nightly and copied to a second phone and to the owner's own Google Drive.</li>
+</ul>
+
+<h2>Status</h2>
+<p>Early development. Source and setup guides: <a href="https://github.com/Jahin-Tazwar/drawercloud">github.com/Jahin-Tazwar/drawercloud</a>.</p>
+
+<footer><a href="privacy.html">Privacy policy</a></footer>
+</body>
+</html>

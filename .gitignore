@@ -1,0 +1,22 @@
+# Never commit these.
+# Downloaded installers (large, and redistributing them is not ours to do)
+*.apk
+*.apk.sha256
+termux/
+# Notes about where secrets live, and anything secret
+Ente Server Keys.txt
+*.env
+*secret*
+*PRIVATE*
+# Backups and dumps
+*.age
+*.dump
+*.sql
+# Editor / OS clutter
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Tool-generated folders
+.impeccable/
