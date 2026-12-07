@@ -59,6 +59,9 @@ curl -s -o /dev/null -w '%{http_code}' --aws-sigv4 "aws:amz:us-east-1:s3" --user
   -I "http://127.0.0.1:3200/b2-eu-cen" | grep -q 200 \
   || { log "creating bucket b2-eu-cen"; curl -s --aws-sigv4 "aws:amz:us-east-1:s3" --user "$S3_KEY:$S3_SECRET" \
        -X PUT "http://127.0.0.1:3200/b2-eu-cen"; }
+# CORS rule on the bucket: the Ente desktop/web apps upload from a browser engine, which first sends
+# an OPTIONS "preflight"; without this rule every desktop upload fails (403 AccessForbidden). Idempotent.
+~/bin/set-cors.sh || log "set-cors.sh failed"
 unset ROOT_ACCESS_KEY ROOT_SECRET_KEY S3_KEY S3_SECRET
 
 cd "$HOME/src/ente/server"    # museum loads migrations/ and templates from its working directory

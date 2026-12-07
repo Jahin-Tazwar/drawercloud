@@ -219,6 +219,13 @@ Research is complete: see [RESEARCH.md](RESEARCH.md). The recommendation is a Cl
     - Cause: ColorOS **athena** "o-kill" sweep ~30 s after the screen turned off (`am_kill … com.termux … o-kill`). It killed Termux even as a foreground service.
     - **Fix: lock Termux and Tailscale in Recents** (user did this). Verified after a reboot: screen off, the sweep ran, Termux survived and the heartbeat continued.
     - realme node setup docs must include the Recents lock.
+  - **Google Photos migration (2026-12-07):** Google Takeout imported with the Ente **desktop** app (Upload → Google Takeout).
+    - **Bug: every desktop upload failed** (78 of 78). The access log showed `s3_Options 403 AccessForbidden`. The desktop/web apps are a browser engine and send a CORS **preflight** (OPTIONS) before each upload; the bucket had no CORS rule. The phone app doesn't preflight, which is why it always worked.
+    - **Fix:** [set-cors.sh](node/phase1/set-cors.sh) PUTs a CORS rule on `b2-eu-cen` (needs `Content-MD5`, so `openssl-tool` is installed). [run-ente.sh](node/phase1/run-ente.sh) re-applies it on every start. After the fix the import ran clean (1,999/2,000 requests 200).
+    - **Result:** 3,888 files / 8.4 GB imported. Locked Folder photos came along in the Takeout; the user hid them in Ente (Hide → visible only behind device unlock on the phone). Takeout files deleted from the PC afterwards.
+    - **Camera backup re-uploaded duplicates.** Ente only skips byte-identical files, and Google's exported copies differ from the phone originals (compression and/or rewritten metadata). The user removed duplicates by hand and emptied the trash: **2,208 files / 5.2 GB** remain (10 GB quota). Freed objects are erased from disk 45 days later.
+    - Google Photos stays the second copy of the photos (D5); the nightly backup covers the database, not the photo files.
+  - **Open issue: Postgres connection slots.** `max_connections = 20` (low-RAM tuning) but museum's pool allows up to 80–100 open / 50 idle (`cmd/museum/main.go`). During the import museum held 17 connections and `pguser` was refused ("remaining connection slots are reserved for roles with the SUPERUSER attribute"). No visible failures yet; backups are unaffected (`pg_dump` runs as the superuser). Planned fix: patch the pool to ~15 in `build-museum.sh`, rebuild, restart.
   3. Sign up user 2.
   4. Remove the hardcoded codes, `disable-registration: true`, set `internal.admins`, decide per-user quotas.
 
@@ -260,7 +267,8 @@ Nothing is installed or deployed yet. We were preparing Windows to run Linux con
 
 (Updated 2026-12-07; the Windows/WSL task below this line of history is superseded by the phone-node architecture.)
 1. **The 7-day uptime test is running** (since 2026-12-07 14:16). Check it at day 1 (~2026-12-08) and day 7 (~2026-12-14) with `bash node/phase0/check-uptime.sh`.
-2. **Phase 1, step 3:** the Ente MVP on the itel. Start with Postgres in Termux, then museum, then versitygw, as planned in DECISIONS.md.
+2. **Cap museum's database pool** (see "Open issue: Postgres connection slots" above), at a time when nothing is uploading.
+3. **User 2 (brother):** Tailscale + Ente on his phone, sign up, then close registration and set per-user quotas.
 
 ## Open questions
 
