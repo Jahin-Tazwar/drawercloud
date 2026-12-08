@@ -243,6 +243,11 @@ Research is complete: see [RESEARCH.md](RESEARCH.md). The recommendation is a Cl
   - The itel's charger reports as `PLUGGED_USB` (+540 mA, enough at idle). "Stay awake" (`7`) covers USB too, so `mStayOn=true`.
 - **Logs:** each phone's `~/heartbeat.csv` begins with a `START` line. The previous runs are kept as `heartbeat-run1/2/3.csv`.
 - **Check from the PC, no USB:** `bash node/phase0/check-uptime.sh` ([check-uptime.sh](node/phase0/check-uptime.sh)). It reports gaps over 3 min, BOOT lines, internet-down lines, wake-lock re-takes, unplugged lines and max temperature.
+- **Power outage, 2026-12-08 05:35–11:53 (6 h 18 min); the router stayed up.** Both phones rode it out on battery with no reboot, and every service kept running.
+  - **itel:** went from 100% to 86% with no heartbeat gaps. So Postgres, museum and versitygw stay up through a power cut.
+  - **realme:** went from 100% to only 96%, because **ColorOS suspended Termux while it was unplugged**, despite the wake lock and the Recents lock. The heartbeat came only every 11–25 min (20 gaps), and the wake lock was re-taken 20 times. It went back to normal the moment power returned.
+  - **For the pool:** during a power cut the realme will drop out (marked offline), and its full-size photos can't open until power returns. Uploads keep going to the itel. That's the designed "offline ≠ lost" path (spec §5.5), and chaos drill 3 should cover it.
+  - The 2026-12-08 03:30 backup reached both the realme and Drive (3.3 MB). After the outage, all alerts are resolved on both phones.
 - **Pass criteria at day 7:** no gaps over 3 min that we didn't cause; any reboot recovered by itself; temperature stays reasonable (under ~40 °C); the battery holds at ~100% with no unplugged lines.
 
 *(Older note, superseded:)* the 7-day uptime test restarts on 2026-12-05 (~14:50), after the Hiber fix. The phone is on a wall charger, unplugged from the PC, screen off. Log: `~/heartbeat.csv` (columns: time, battery %, temperature °C, plug state, internet 1/0). Lines before 14:49 belong to the failed first run. Check gaps over 180 s, BOOT lines, `net=0` runs and maximum temperature at day 1 and day 7.
