@@ -27,7 +27,7 @@ Heartbeat columns: time, battery %, temperature °C, plug state, internet (1/0),
 
 | Alert | Meaning | What to do |
 |---|---|---|
-| **`<node>-alive` is DOWN** (from healthchecks.io) | The node hasn't checked in for 15 min. | 1. Is the phone on and charging? Is the house Wi-Fi up? 2. `tailscale ping node-<x>` from the PC. 3. Does it answer but SSH refuses? Then Termux was killed: open Termux on the phone (this restarts it); if the boot task doesn't come back, reboot the phone. 4. realme: check Termux and Tailscale are still **locked in Recents**. |
+| **`<node>-alive` is DOWN** (from healthchecks.io) | The node hasn't checked in for 15 min. | Follow **[Diagnosing a node that's down](#diagnosing-a-node-thats-down)** below. |
 | **`itel-backup` is DOWN / failed** | The nightly backup failed or didn't run. | `ssh node-itel tail -5 ~/cloud/log/backup.log` shows which part failed. `realme=FAIL`: is the realme up? `drive=FAIL`: Google auth (see BACKUP.md "Known issues"). Fix it, then run `ssh node-itel ~/bin/backup-ente.sh` by hand. |
 | **Ente server (museum) is not answering** | Photo backup is down. | `ssh node-itel 'tail -30 ~/cloud/log/museum.log'`, then `ssh node-itel ~/bin/restart-ente.sh`. |
 | **Photo storage (versitygw) is not answering** | Uploads fail. | `ssh node-itel 'tail ~/cloud/log/versitygw.log ~/cloud/log/versitygw-access.log'`, then `restart-ente.sh`. |
@@ -38,6 +38,30 @@ Heartbeat columns: time, battery %, temperature °C, plug state, internet (1/0),
 | **Running on battery** | Charger or cable problem / power cut. | Fix power. The itel can't hold a wake lock on battery, so it will go silent soon. |
 
 A lasting problem alerts at most once every 6 hours. When it clears you get an "OK again" message.
+
+## Diagnosing a node that's down
+
+"`<node>-alive` is DOWN" only means healthchecks.io got no check-in for 15 minutes. A check-in arrives only if every link in this chain works:
+
+```
+power → phone awake → Wi-Fi/internet → Tailscale → Termux alive → cron → node-health.sh → check-in
+```
+
+Test from the outside in. **The first link that fails is the problem**; everything after it is a consequence.
+
+1. **Power.** Is there a power cut, or was there one recently? Is the phone charging? On battery, the realme's ColorOS puts Termux to sleep, so check-ins stop until power returns. That recovers by itself: nothing to fix.
+2. **Is the phone on the tailnet?** `tailscale status` on the PC. `offline` → the phone's Tailscale isn't connected: look at the phone (screen alive? on Wi-Fi? Tailscale app says Connected?). `active` or `-` → go on.
+   - `tailscale ping node-<x>` is a hint, not proof: it can time out on Android, especially via a relay (`relay "bom"`), while real traffic works. **Test what you care about, which is SSH.**
+   - Just after a reboot, wait a minute or two before concluding anything; Tailscale needs time to reconnect.
+3. **Is Termux alive?** `ssh node-<x>`. If SSH is **refused** while the phone is on the tailnet, nothing is listening, so Termux was killed (sshd, cron and the heartbeat all run inside it).
+4. **Before you fix anything, capture the evidence.** A reboot wipes it.
+   - Screenshot the notification shade, especially any battery or "abnormal power consumption" message. **Don't tap "Optimise"/"Restrict"/"Stop"** on it: that tells the OS to restrict Termux permanently.
+   - Check Recents: are Termux and Tailscale still locked?
+5. **Fix:** reboot the phone (power button → Restart). Termux:Boot runs `start-node.sh`, which restarts sshd, cron and the heartbeat properly. Opening the Termux app also works, but then the heartbeat is tied to that window.
+6. **Verify:** `ssh node-<x> "tail -3 ~/heartbeat.csv"` shows a `BOOT` line and fresh lines a minute apart. healthchecks.io turns green within 5 minutes.
+7. **Find when it died:** `ssh node-<x> "grep -B 3 BOOT ~/heartbeat.csv | tail -4"`. The last normal line before `BOOT` is the moment Termux stopped. Its columns (plug state, temperature, internet, wake lock) rule causes in or out. Write it in PROGRESS.md so patterns show up.
+
+If Termux **is** alive but the check is still down: `ssh node-<x> 'crontab -l'` (is `node-health.sh` scheduled?), then send a check-in by hand and read the reply: `. ~/bin/alert.sh; curl -sS "https://hc-ping.com/$HC_PING_KEY/<node>-alive"`. `OK` means the phone side works and the problem is on healthchecks.io (check settings, integrations).
 
 ## Restarting things
 
