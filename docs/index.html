@@ -1,32 +1,530 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-type="software">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>drawercloud</title>
-<style>
-  body { font: 17px/1.6 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1.25rem; color: #1d1d1f; }
-  h1 { font-size: 2rem; margin-bottom: .25rem; }
-  .tag { color: #555; margin-top: 0; }
-  a { color: #0a58ca; }
-  footer { margin-top: 3rem; font-size: .9rem; color: #666; }
-</style>
+<title>drawercloud: a private photo cloud on old Android phones</title>
+<meta name="description" content="I turned two old Android phones into a private, end-to-end encrypted photo cloud: a self-hosted Ente server on stock Android, reached only over Tailscale, for $0 a month.">
+<meta name="theme-color" content="#17120e">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://jahin-tazwar.github.io/drawercloud/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="drawercloud: a private photo cloud on old Android phones">
+<meta property="og:description" content="Two old phones from a drawer, a self-hosted Ente server, Tailscale, and a week without a gap.">
+<meta property="og:url" content="https://jahin-tazwar.github.io/drawercloud/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/martian-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css?v=9">
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
-<h1>drawercloud</h1>
-<p class="tag">Turn the old Android phones in your drawer into a private, end-to-end encrypted photo cloud.</p>
+<a class="skip" href="#main">Skip to the content</a>
 
-<h2>What it is</h2>
-<ul>
-  <li><strong>Storage nodes:</strong> old Android phones running Termux. They run on stock Android, with no root needed.</li>
-  <li><strong>Photos:</strong> a self-hosted <a href="https://ente.io">Ente</a> server on the phone. Photos are encrypted on your own devices before upload, so the storage phones only ever hold encrypted data.</li>
-  <li><strong>Access:</strong> through <a href="https://tailscale.com">Tailscale</a> only. Nothing is exposed to the public internet.</li>
-  <li><strong>Backups:</strong> the server's database is encrypted nightly and copied to a second phone and to the owner's own Google Drive.</li>
-</ul>
+<header class="backwall">
+  <nav class="nav wrap" aria-label="Main" data-open="false">
+    <a class="brand" href="./" aria-label="drawercloud home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="6" width="6" height="8" rx="1" fill="#f2b33d"/></svg>
+      drawercloud
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul class="nav__links" id="nav-links">
+      <li><a href="#why">Why</a></li>
+      <li><a href="#photo">How it works</a></li>
+      <li><a href="#week">The week</a></li>
+      <li><a href="#journey">Journey</a></li>
+      <li><a href="#run">Run your own</a></li>
+      <li><a class="btn btn--ghost" href="https://github.com/Jahin-Tazwar/drawercloud">Source on GitHub</a></li>
+    </ul>
+  </nav>
+</header>
 
-<h2>Status</h2>
-<p>Early development. Source and setup guides: <a href="https://github.com/Jahin-Tazwar/drawercloud">github.com/Jahin-Tazwar/drawercloud</a>.</p>
+<main id="main">
 
-<footer><a href="privacy.html">Privacy policy</a></footer>
+<!-- ============ HERO ============ -->
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero__grid">
+    <div class="hero__copy">
+      <h1 id="hero-title" class="reveal-lines">
+        <span class="line"><span>I turned the old</span></span>
+        <span class="line"><span>phones in my drawer</span></span>
+        <span class="line"><span>into a private</span></span>
+        <span class="line"><span>photo cloud.</span></span>
+      </h1>
+      <p class="hero__lede rise" style="--d:520ms">Two old Android phones, stock and unrooted, now hold my family's photos: a self-hosted Ente server, end-to-end encrypted, reachable only over Tailscale. <strong>The main phone ran 168 hours without a gap</strong>, through two power cuts, for $0 a month.</p>
+      <div class="actions rise" style="--d:660ms">
+        <a class="btn btn--primary" href="#photo">Follow a photo through it</a>
+        <a class="btn btn--ghost" href="#journey">Read the journey</a>
+      </div>
+    </div>
+
+    <div class="floor hero__floor-in" data-floor>
+      <p class="visually-hidden">An open drawer seen from above: two old phones are lit and running, next to a keypad phone, a coiled charging cable, a rubber band and a sticky note with the fixes. You can drag them around.</p>
+
+      <div class="thing thing--cable" style="--x:24%;--y:60%;--r:-4deg" aria-hidden="true">
+        <svg class="cable" width="280" height="190" viewBox="0 0 280 190"><path d="M12 172 C 40 120, 30 70, 90 62 C 160 52, 200 120, 150 150 C 100 182, 60 120, 110 92 C 160 64, 250 90, 238 40 C 232 14, 200 10, 196 18" fill="none" stroke="#e4dacb" stroke-width="7" stroke-linecap="round"/><rect x="184" y="6" width="26" height="14" rx="4" fill="#cfc5b4" transform="rotate(-20 197 13)"/><rect x="2" y="166" width="22" height="14" rx="3" fill="#bfb5a4" transform="rotate(30 13 173)"/></svg>
+      </div>
+
+      <div class="thing thing--brick thing--extra" style="--x:74%;--y:3%;--r:13deg" aria-hidden="true">
+        <div class="brick"><div class="brick__screen"></div><div class="brick__keys"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      </div>
+
+      <div class="thing thing--itel" style="--x:6%;--y:2%;--r:-6deg" aria-hidden="true">
+        <div class="phone phone--lit">
+          <span class="phone__key"></span>
+          <div class="phone__screen">
+            <span class="phone__notch"></span>
+            <div class="statusbar"><span>node-itel</span><span data-batt>100%</span></div>
+            <div class="term">
+              <div class="term__head"><span>heartbeat.csv</span><span>8 Dec</span></div>
+              <ol class="term__lines" data-replay><li>05:33 100% AC</li><li>05:34 100% AC</li></ol>
+              <div class="term__foot"><span>ente</span><span>up</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="thing thing--realme" style="--x:50%;--y:20%;--r:8deg" aria-hidden="true">
+        <div class="phone phone--lit">
+          <span class="phone__key"></span>
+          <div class="phone__screen">
+            <span class="phone__notch"></span>
+            <div class="statusbar"><span>node-realme</span><span>AC</span></div>
+            <div class="term">
+              <div class="term__head"><span>backups</span></div>
+              <ol class="term__lines">
+                <li>03:30 db 3.3 MB</li>
+                <li>age-encrypted</li>
+                <li>realme=ok</li>
+                <li>drive=ok</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="thing thing--band thing--extra" style="--x:84%;--y:66%;--r:20deg" aria-hidden="true">
+        <svg class="band" width="96" height="84" viewBox="0 0 96 84"><ellipse cx="48" cy="42" rx="40" ry="33" fill="none" stroke="#c9452b" stroke-width="6"/></svg>
+      </div>
+
+      <div class="thing thing--note" style="--x:47%;--y:52%;--r:3deg" aria-hidden="true">
+        <div class="note">
+          <p>itel: Power saving for apps <b>OFF</b></p>
+          <p>realme: lock Termux in Recents</p>
+          <p>versitygw <s>O_TMPFILE</s> --disableotmp</p>
+        </div>
+      </div>
+
+      <div class="floor__hint">
+        <button class="replay" type="button" data-replay-btn hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2v3h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Replay the 8 December power cut
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="marquee" role="region" aria-label="Real commit messages and log lines from the build" data-marquee>
+    <button class="marquee__toggle" type="button" aria-pressed="false" data-marquee-toggle>Pause</button>
+    <div class="marquee__row">
+      <ul class="marquee__track">
+        <li><span class="k">git commit -m</span> "Publish the working single-node setup: scripts, build log and docs"</li>
+        <li><span class="k">git commit -m</span> "Fix desktop uploads: add bucket CORS rule; log the Google Photos import"</li>
+        <li><span class="k">git commit -m</span> "Cap museum's DB pool; Postgres max_connections 30"</li>
+        <li><span class="k">git commit -m</span> "Log the 2026-12-08 power outage"</li>
+        <li><span class="k">git commit -m</span> "RUNBOOK: method for diagnosing a node that's down; log realme Termux kill"</li>
+        <li><span class="k">git commit -m</span> "Day-7 uptime result: itel pass, realme fail (ColorOS kill)"</li>
+        <li><span class="k">git commit -m</span> "Add RUNBOOK: alerts, health checks, restarts, updates, adding a node"</li>
+        <li><span class="k">git commit -m</span> "Storage pool: approved design, build plan, decisions D12-D17"</li>
+      </ul>
+    </div>
+    <div class="marquee__row marquee__row--rev">
+      <ul class="marquee__track">
+        <li><span class="bad">gap</span> 799 minutes, 00:51 → 14:10, no reboot</li>
+        <li><span class="k">logcat</span> Force remove wakelock. package=com.termux … activeDuration=10050</li>
+        <li><span class="k">logcat</span> enableHiber: enable=false → unfreeze uid … reason:HiberDisabled</li>
+        <li><span class="k">logcat</span> am_kill … com.termux … o-kill</li>
+        <li><span class="bad">403</span> link tmpfile … permission denied</li>
+        <li><span class="bad">403</span> s3_Options AccessForbidden, 78 of 78 uploads</li>
+        <li><span class="k">postgres</span> remaining connection slots are reserved for roles with the SUPERUSER attribute</li>
+        <li><span class="ok">03:30</span> backup realme=ok drive=ok</li>
+        <li><span class="ok">168.0 h</span> 0 gaps over 3 min, max 35.6 °C</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ WHY ============ -->
+<section class="section" id="why" aria-labelledby="why-title">
+  <div class="wrap why__grid">
+    <div class="reveal">
+      <h2 id="why-title">Why build a photo cloud out of old phones?</h2>
+      <p class="lede">I back up photos every day without knowing what happens between pressing upload and the file being safe somewhere. Paying for a cloud hides all of it. So I built one on the hardware I already had: two Android phones that were doing nothing in a drawer.</p>
+      <p class="lede">It's a learning project first. Each step is small, written down, and understood before the next one. Google Photos still keeps a second copy while this proves itself.</p>
+    </div>
+    <div class="why__side reveal" style="--d:120ms">
+      <div class="card">
+        <h3>The rules I set for myself</h3>
+        <ul class="rules">
+          <li><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 12l5 5L19 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Stock Android, no root.</b><span>If it needs a custom ROM, your phone won't run it.</span></div></li>
+          <li><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 12l5 5L19 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Nothing on the open internet.</b><span>Every port listens on Tailscale or the phone itself.</span></div></li>
+          <li><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 12l5 5L19 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Encrypted before it leaves your phone.</b><span>The storage phones only ever hold ciphertext.</span></div></li>
+          <li><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 12l5 5L19 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>$0, and no new hardware.</b><span>Free tiers only; the PC is for setup, not for running it.</span></div></li>
+        </ul>
+      </div>
+      <p class="margin-note">and every fix written down, so I could rebuild it from memory</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ONE PHOTO (pinned, scroll-scrubbed) ============ -->
+<section class="scrolly" id="photo" aria-labelledby="photo-title" data-scrolly="photo" style="--steps:5">
+  <div class="scrolly__pin">
+    <div class="wrap photo__grid">
+      <div class="photo__text">
+        <h2 id="photo-title">One photo, followed through the system</h2>
+        <ol class="ticks" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li></ol>
+        <div class="stepcards">
+          <article class="stepcard" data-step="0">
+            <h3><span class="n">1</span>Your phone encrypts it</h3>
+            <p>The Ente app encrypts the photo with a key that never leaves your devices. From here on, nothing downstream can see what's in it.</p>
+            <pre class="log"><span class="d">file key  </span>made on your phone
+<span class="d">encrypt   </span>libsodium, XChaCha20-Poly1305
+<span class="d">server    </span>sees ciphertext only</pre>
+          </article>
+          <article class="stepcard" data-step="1">
+            <h3><span class="n">2</span>It travels through the tunnel</h3>
+            <p>The upload goes over Tailscale, a WireGuard network that only my own devices are on. Nothing on the phones answers the open internet.</p>
+            <pre class="log"><span class="d">PUT       </span>node-itel:3200/b2-eu-cen/…
+<span class="d">route     </span>the tailnet, nothing else
+<span class="d">LAN       </span>:8080 :3200 :5432 <span class="bad">refused</span></pre>
+          </article>
+          <article class="stepcard" data-step="2">
+            <h3><span class="n">3</span>museum writes it down</h3>
+            <p>Ente's server, built from source on the itel itself, records the file and its wrapped key in Postgres. It can read neither.</p>
+            <pre class="log"><span class="d">museum    </span>/ping <span class="ok">pong</span>
+<span class="d">postgres  </span>INSERT INTO files …
+<span class="d">pool      </span>6 + 3 of 30 connections</pre>
+          </article>
+          <article class="stepcard" data-step="3">
+            <h3><span class="n">4</span>versitygw puts it on disk</h3>
+            <p>An S3 gateway on the same phone saves the bytes as a plain file. Open it and there is no image header, only ciphertext.</p>
+            <pre class="log"><span class="d">PutObject </span><span class="bad">403</span> → --disableotmp → <span class="ok">200</span>
+<span class="d">file      </span>~/cloud/s3/b2-eu-cen/…
+<span class="d">header    </span>no PNG, no JPEG: <span class="ok">encrypted</span></pre>
+          </article>
+          <article class="stepcard" data-step="4">
+            <h3><span class="n">5</span>At 03:30, a backup leaves</h3>
+            <p>Every night the database is dumped, encrypted with age, and copied to the realme and to Google Drive. Google Photos still holds a second copy of the photos.</p>
+            <pre class="log"><span class="d">03:30     </span>pg_dump → db.age, 3.3 MB
+<span class="d">copies    </span>realme=<span class="ok">ok</span> drive=<span class="ok">ok</span>
+<span class="d">drill     </span>restore: 7 files, 14 keys <span class="ok">ok</span></pre>
+          </article>
+        </div>
+      </div>
+
+      <svg class="stage" viewBox="0 0 760 560" role="img" aria-labelledby="stage-title" data-stage>
+        <title id="stage-title">Your phone encrypts a photo, sends it through a Tailscale tunnel to the itel, where museum, Postgres and versitygw store it; at 03:30 an encrypted backup goes to the realme and Google Drive.</title>
+        <defs>
+          <linearGradient id="g-phone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2b2e"/><stop offset=".6" stop-color="#141416"/><stop offset="1" stop-color="#0c0c0d"/></linearGradient>
+          <radialGradient id="g-glow"><stop offset="0" stop-color="#f2b33d" stop-opacity=".35"/><stop offset="1" stop-color="#f2b33d" stop-opacity="0"/></radialGradient>
+        </defs>
+
+        <!-- wires -->
+        <path class="wire" id="wire-up" d="M196 250 C 270 250 280 190 360 190 S 450 250 520 250"/>
+        <path class="wire wire--thin" id="wire-realme" d="M590 452 C 590 492 380 470 380 506"/>
+        <path class="wire wire--thin" id="wire-drive" d="M650 452 C 650 480 640 490 640 506"/>
+        <path class="wire-fill" id="wire-up-fill" d="M196 250 C 270 250 280 190 360 190 S 450 250 520 250"/>
+        <path class="wire-fill" id="wire-realme-fill" d="M590 452 C 590 492 380 470 380 506"/>
+        <path class="wire-fill" id="wire-drive-fill" d="M650 452 C 650 480 640 490 640 506"/>
+
+        <!-- tunnel -->
+        <g class="tunnel" data-el="tunnel">
+          <rect x="296" y="164" width="128" height="52" rx="26"/>
+          <text x="360" y="187" text-anchor="middle" class="t-label">Tailscale</text>
+          <text x="360" y="203" text-anchor="middle" class="t-sub">WireGuard</text>
+        </g>
+
+        <!-- your phone -->
+        <text x="36" y="70" class="t-cap">your phone</text>
+        <g class="dev" data-el="you" transform="translate(36 84)">
+          <circle class="glow" cx="80" cy="166" r="150" fill="url(#g-glow)"/>
+          <rect width="160" height="330" rx="24" fill="url(#g-phone)" stroke="#3a3a3e" stroke-width="1.5"/>
+          <rect x="8" y="10" width="144" height="310" rx="16" fill="#0d0b08"/>
+          <text x="22" y="40" class="t-scr">Ente</text>
+          <g data-tiles transform="translate(20 70)"></g>
+          <text x="22" y="196" class="t-scr t-dim">IMG_2031.jpg</text>
+          <text x="22" y="218" class="t-scr t-amber" data-el="enc-status" opacity="0">encrypted</text>
+          <rect x="22" y="262" width="116" height="34" rx="8" class="t-btn" data-el="upload-btn"/>
+          <text x="80" y="284" text-anchor="middle" class="t-scr t-btntext" data-el="upload-text">backed up</text>
+        </g>
+
+        <!-- node-itel -->
+        <text x="520" y="54" class="t-cap">node-itel <tspan class="t-capdim">itel A50</tspan></text>
+        <g class="dev" data-el="itel" transform="translate(520 68)">
+          <circle class="glow" cx="105" cy="190" r="170" fill="url(#g-glow)"/>
+          <rect width="210" height="384" rx="28" fill="url(#g-phone)" stroke="#3a3a3e" stroke-width="1.5"/>
+          <rect x="9" y="11" width="192" height="362" rx="18" fill="#0d0b08"/>
+          <text x="24" y="42" class="t-scr t-dim">Termux</text>
+          <text x="186" y="42" text-anchor="end" class="t-scr t-dim" data-el="clock">14:02</text>
+          <g class="svc" data-svc="museum" transform="translate(20 62)"><rect width="170" height="48" rx="9"/><circle cx="20" cy="24" r="6"/><text x="36" y="22" class="t-svc">museum</text><text x="36" y="38" class="t-svcsub">Ente server</text></g>
+          <g class="svc" data-svc="postgres" transform="translate(20 120)"><rect width="170" height="48" rx="9"/><circle cx="20" cy="24" r="6"/><text x="36" y="22" class="t-svc">Postgres</text><text x="36" y="38" class="t-svcsub">files, keys</text></g>
+          <g class="svc" data-svc="versitygw" transform="translate(20 178)"><rect width="170" height="48" rx="9"/><circle cx="20" cy="24" r="6"/><text x="36" y="22" class="t-svc">versitygw</text><text x="36" y="38" class="t-svcsub">S3 to disk</text></g>
+          <text x="24" y="262" class="t-scr t-dim">disk, 64 GB</text>
+          <rect x="24" y="272" width="162" height="10" rx="5" fill="#241c15"/>
+          <rect x="24" y="272" width="60" height="10" rx="5" fill="#a3937e" data-el="disk"/>
+          <g data-el="rows" transform="translate(24 304)"></g>
+        </g>
+
+        <!-- backup destinations -->
+        <g class="dest" data-el="realme" transform="translate(300 506)"><rect width="160" height="44" rx="10"/><text x="16" y="27" class="t-dest">node-realme</text></g>
+        <g class="dest" data-el="drive" transform="translate(570 506)"><rect width="150" height="44" rx="10"/><text x="16" y="27" class="t-dest">Google Drive</text></g>
+
+        <!-- moving parts -->
+        <g class="packet" data-el="packet" opacity="0"><rect x="-38" y="-14" width="76" height="28" rx="7"/><text y="5" text-anchor="middle">ciphertext</text></g>
+        <g class="packet packet--sm" data-el="pk-realme" opacity="0"><rect x="-26" y="-12" width="52" height="24" rx="6"/><text y="4" text-anchor="middle">db.age</text></g>
+        <g class="packet packet--sm" data-el="pk-drive" opacity="0"><rect x="-26" y="-12" width="52" height="24" rx="6"/><text y="4" text-anchor="middle">db.age</text></g>
+      </svg>
+    </div>
+    <div class="scrolly__progress" aria-hidden="true"><span></span></div>
+  </div>
+</section>
+
+<!-- ============ THE WEEK (pinned, scroll-scrubbed) ============ -->
+<section class="scrolly" id="week" aria-labelledby="week-title" data-scrolly="week" style="--steps:4">
+  <div class="scrolly__pin">
+    <div class="wrap week">
+      <div class="week__head">
+        <h2 id="week-title">168 hours on the wall charger</h2>
+        <p class="lede">Before trusting it with photos, both phones had to run a full week without a gap. A heartbeat logged battery, temperature and power every minute. Scroll to play the week back.</p>
+      </div>
+
+      <div class="week__clock" aria-hidden="true">
+        <span class="week__hour"><span data-el="hour">0</span><small> h</small></span>
+        <span class="week__date" data-el="date">Mon 7 Dec, 14:16</span>
+      </div>
+
+      <div class="lanes" aria-hidden="true">
+        <div class="lane" data-lane="itel"><span class="lane__name">node-itel</span><div class="lane__bars"></div></div>
+        <div class="lane" data-lane="realme"><span class="lane__name">node-realme</span><div class="lane__bars"></div></div>
+        <div class="lane__axis"><span>Mon 7</span><span>Tue 8</span><span>Wed 9</span><span>Thu 10</span><span>Fri 11</span><span>Sat 12</span><span>Sun 13</span><span>Mon 14</span></div>
+        <div class="legend"><span><i class="k-ok"></i>heartbeat every minute</span><span><i class="k-bat"></i>on battery, still answering</span><span><i class="k-thin"></i>suspended, sparse heartbeat</span><span><i class="k-dead"></i>killed</span></div>
+      </div>
+
+      <ol class="events" data-events>
+        <li data-at="0"><time>Mon 7 Dec, 14:16</time><p>The test starts. Both phones go on their permanent chargers, screens off.</p></li>
+        <li data-at="15.3"><time>Tue 8 Dec, 05:35</time><p><b>The power goes out.</b> The itel runs every service on battery. ColorOS suspends Termux on the realme.</p></li>
+        <li data-at="21.6"><time>Tue 8 Dec, 11:53</time><p>Power is back after 6 h 18 min. The itel went from 100% to 86% without missing a minute.</p></li>
+        <li data-at="76.6"><time>Thu 10 Dec, 18:51</time><p><b>A second cut, 58 minutes.</b> The realme goes silent and a DOWN alert reaches my phone.</p></li>
+        <li data-at="93.6"><time>Fri 11 Dec, about 11:50</time><p><b>The realme is killed while plugged in.</b> Down for three hours until I reboot it by hand.</p></li>
+        <li data-at="168"><time>Mon 14 Dec, 14:18</time><p><b>Verdict.</b> itel passes: no gap over three minutes, hottest 35.6 °C. realme fails on the kill.</p></li>
+      </ol>
+    </div>
+    <div class="scrolly__progress" aria-hidden="true"><span></span></div>
+  </div>
+</section>
+
+<!-- ============ JOURNEY ============ -->
+<section class="journey" id="journey" aria-labelledby="journey-title">
+  <div class="wrap">
+    <div class="journey__intro reveal">
+      <h2 id="journey-title">From a drawer to a cloud in twelve days</h2>
+      <p class="lede">The plan changed twice, the phones fought back four times, and one day did most of the work. Every entry here is in the build log, most with the line that gave the problem away.</p>
+    </div>
+
+    <ol class="entries" data-journey>
+      <li class="entry reveal">
+        <div class="entry__when"><time>2 Dec</time><span>The start</span></div>
+        <div class="entry__body">
+          <h3>The plan changes</h3>
+          <p>It began as Nextcloud in Docker on my PC. Then I set two rules: it has to be free, and the PC can't be needed once it's running. That left the phones themselves as the cloud.</p>
+          <pre class="log"><span class="d">Stage A   </span>Nextcloud + Docker on the PC  <span class="bad">paused</span>
+<span class="d">new plan  </span>the phones are the storage</pre>
+        </div>
+      </li>
+      <li class="entry reveal">
+        <div class="entry__when"><time>4 Dec</time><span>Choosing the stack</span></div>
+        <div class="entry__body">
+          <h3>One phone, and a real photos app</h3>
+          <p>Only one 64 GB phone was free, and I wanted what Google Photos does, plus my whole Takeout. Ente fit on the phone; Immich was too heavy for it. An S3 gateway in between leaves room for more phones later.</p>
+          <pre class="log"><span class="d">photos    </span>Ente: museum + Postgres
+<span class="d">storage   </span>versitygw (S3), a pool later
+<span class="d">rejected  </span>Immich, too heavy for 4 GB</pre>
+        </div>
+      </li>
+      <li class="entry reveal">
+        <div class="entry__when"><time>5 Dec</time><span>Phase 0</span></div>
+        <div class="entry__body">
+          <h3>Reading the phone, then finding another</h3>
+          <p>Over USB the itel turned out to be Android 14 Go edition with a locked bootloader, so it stays stock. Then a realme C11 turned up in the same drawer: too little RAM for the server, enough to keep the backups. I debloated 46 packages off it.</p>
+          <pre class="log"><span class="d">adb       </span>ro.config.low_ram=true
+<span class="d">          </span>OEM unlock: not allowed
+<span class="d">          </span>/data: 47 GB free</pre>
+        </div>
+      </li>
+      <li class="entry entry--fight reveal">
+        <div class="entry__when"><time>5 Dec</time><span>Fight 1</span></div>
+        <div class="entry__body">
+          <h3>The first night: 799 minutes of nothing</h3>
+          <p>No reboot, no crash, the process still alive, and no heartbeat for thirteen hours. Transsion's Hiber service had frozen Termux 25 seconds after the screen went off and destroyed its network sockets. Doze exemptions didn't help. One buried switch did.</p>
+          <pre class="log"><span class="bad">gap       </span>00:51 → 14:10, 799 min
+<span class="d">cause     </span>freezer:/frozen, wchan __refrigerator
+<span class="ok">fix       </span>Power Saving Management For Apps: OFF</pre>
+        </div>
+      </li>
+      <li class="entry entry--fight reveal">
+        <div class="entry__when"><time>6 to 7 Dec</time><span>Fight 2</span></div>
+        <div class="entry__body">
+          <h3>The wake lock that kept disappearing</h3>
+          <p>The heartbeat survived but woke only every 10 to 15 minutes. The itel's modified power manager removed Termux's wake lock ten seconds after every grab. The heartbeat now checks the real lock state each minute and takes it back, and the screen stays awake while plugged in.</p>
+          <pre class="log"><span class="bad">logcat    </span>Force remove wakelock. package=com.termux
+<span class="d">          </span>activeDuration=10050
+<span class="ok">fix       </span>stay_on_while_plugged_in 7</pre>
+        </div>
+      </li>
+      <li class="entry entry--big reveal">
+        <div class="entry__when"><time>7 Dec</time><span>Phase 1</span></div>
+        <div class="entry__body">
+          <h3>The day it became a cloud</h3>
+          <p>Tailscale on both phones, SSH with keys only. Postgres from Termux's packages; versitygw and museum built from source on the itel itself, in about twelve minutes. Every upload came back 403 until one flag. By the evening: a nightly encrypted backup, alerts on my phone, a Google Takeout import, and a name, because Google wanted a home page before it would approve the backup.</p>
+          <pre class="log"><span class="d">museum    </span>/ping <span class="ok">pong</span>
+<span class="bad">PutObject </span>403 link tmpfile … permission denied
+<span class="ok">fix       </span>versitygw --disableotmp
+<span class="bad">desktop   </span>78 of 78 uploads failed: no CORS rule
+<span class="ok">import    </span>3,888 files; 2,208 after duplicates
+<span class="ok">03:30     </span>realme=ok drive=ok</pre>
+        </div>
+      </li>
+      <li class="entry entry--fight reveal">
+        <div class="entry__when"><time>7 Dec</time><span>Fight 3</span></div>
+        <div class="entry__body">
+          <h3>ColorOS sweeps the realme clean</h3>
+          <p>Thirty seconds after the screen went off, ColorOS's athena cleaner killed Termux, foreground service and all. Locking Termux and Tailscale in the Recents screen stopped the sweep.</p>
+          <pre class="log"><span class="bad">logcat    </span>am_kill … com.termux … o-kill
+<span class="ok">fix       </span>lock Termux and Tailscale in Recents</pre>
+        </div>
+      </li>
+      <li class="entry reveal">
+        <div class="entry__when"><time>8 Dec</time><span>Day 1 of 7</span></div>
+        <div class="entry__body">
+          <h3>The week-long test, and a power cut on its first morning</h3>
+          <p>Six hours and eighteen minutes without power. The itel served everything from its battery and never missed a minute. The same day I fixed what the import had shown: museum could open more Postgres connections than Postgres allowed, so I capped its pool.</p>
+          <pre class="log"><span class="d">05:35     </span>unplugged 100%
+<span class="d">11:53     </span>plugged    86%  <span class="ok">0 gaps</span>
+<span class="ok">postgres  </span>pool 6 + 3, max_connections 30</pre>
+        </div>
+      </li>
+      <li class="entry entry--fight reveal">
+        <div class="entry__when"><time>11 Dec</time><span>Fight 4, open</span></div>
+        <div class="entry__body">
+          <h3>The realme dies while plugged in</h3>
+          <p>Full battery, on the charger, internet up, Termux locked in Recents, and still killed. The likely culprit is a ColorOS power watchdog that the per-app switches don't reach. This one isn't solved yet.</p>
+          <pre class="log"><span class="d">last line </span>100%  23 °C  PLUGGED_AC  net=1  wl=1
+<span class="bad">then      </span>nothing, for three hours</pre>
+        </div>
+      </li>
+      <li class="entry reveal">
+        <div class="entry__when"><time>14 Dec</time><span>Verdict</span></div>
+        <div class="entry__body">
+          <h3>168 hours</h3>
+          <p>The itel passed the week: no gap, two power cuts on battery, never hotter than 35.6 °C. The realme failed on that one kill. The server stays on the itel; the realme keeps the backups until it can be trusted.</p>
+          <pre class="log"><span class="ok">itel      </span>168.0 h, 0 gaps over 3 min, max 35.6 °C
+<span class="bad">realme    </span>killed once while plugged in</pre>
+        </div>
+      </li>
+      <li class="entry entry--now reveal">
+        <div class="entry__when"><time>Now</time><span>No deadline</span></div>
+        <div class="entry__body">
+          <h3>Learning every line before building more</h3>
+          <p>I'm spending two weeks reading every script that runs on the phones, until I could rebuild the system from memory. After that comes the storage pool: every phone as one storage behind Ente, which I'm writing in Go, a language I'm learning by building it.</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ RUN YOUR OWN ============ -->
+<section class="section run" id="run" aria-labelledby="run-title">
+  <div class="wrap">
+    <div class="reveal">
+      <h2 id="run-title">Run drawercloud on your own phones</h2>
+      <p class="lede">It runs as my own setup today. There's no one-command installer yet: the repo has the real scripts from my phones and a step-by-step guide for each phase.</p>
+    </div>
+    <div class="run__grid">
+      <div class="sheet reveal">
+        <h3>What you'll need</h3>
+        <ul class="checklist">
+          <li><span><b>Two old Android phones.</b> One with about 4 GB of RAM runs the server; the other can be smaller and keeps the backups. Tested on Android 10 and 14.</span></li>
+          <li><span><b>A charger for each that stays plugged in.</b> On battery the phones sleep, and a server that sleeps is offline.</span></li>
+          <li><span><b>A free Tailscale account,</b> for the private network between your phones and your devices.</span></li>
+          <li><span><b>A computer with adb,</b> once, for setup over USB.</span></li>
+          <li><span><b>An afternoon,</b> and patience with your phone's battery settings.</span></li>
+        </ul>
+      </div>
+      <div class="sheet reveal" style="--d:120ms">
+        <h3>Will my phone work?</h3>
+        <table class="compat">
+          <thead><tr><th scope="col">Phone</th><th scope="col">Status</th><th scope="col">What it needs</th></tr></thead>
+          <tbody>
+            <tr><td>itel, Tecno, Infinix</td><td><span class="status status--ok">Works</span></td><td>Turn off Power Saving Management For Apps and keep the screen awake while plugged in. Tested on an itel A50.</td></tr>
+            <tr><td>realme, OPPO</td><td><span class="status status--part">Partly</span></td><td>Lock Termux in Recents. ColorOS still killed it once while plugged in; I'm looking for the switch. Tested on a realme C11.</td></tr>
+            <tr><td>Anything else</td><td><span class="status status--unknown">Untested</span></td><td>Expect a battery manager to fight back. The build log shows how I found each one.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn btn--primary" href="https://github.com/Jahin-Tazwar/drawercloud#readme">Read the setup guide</a>
+      <a class="btn btn--ghost" href="https://github.com/Jahin-Tazwar/drawercloud/subscription">Watch the repo for the installer</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ROADMAP ============ -->
+<section class="section next" id="next" aria-labelledby="next-title">
+  <div class="wrap next__grid">
+    <div class="reveal">
+      <h2 id="next-title">What's done, and what's next</h2>
+      <p class="lede">Nothing here has a deadline. Each step happens once the one before it makes sense to me.</p>
+    </div>
+    <ul class="roadmap">
+      <li class="reveal"><div><b>Ente server on stock Android</b><span>museum, Postgres and versitygw, built on the phone</span></div><span class="pill pill--done">Done</span></li>
+      <li class="reveal"><div><b>Private network, keys-only SSH</b><span>Tailscale; nothing listens on the LAN or internet</span></div><span class="pill pill--done">Done</span></li>
+      <li class="reveal"><div><b>Nightly encrypted backup</b><span>age-encrypted dump to the realme and Google Drive</span></div><span class="pill pill--done">Done</span></li>
+      <li class="reveal"><div><b>Alerts to my phone</b><span>a dead node or a missed backup pings me within minutes</span></div><span class="pill pill--done">Done</span></li>
+      <li class="reveal"><div><b>A week without a gap</b><span>itel passed; realme failed on one kill</span></div><span class="pill pill--done">Done</span></li>
+      <li class="reveal"><div><b>Stop ColorOS killing the realme</b><span>find the watchdog's switch, or avoid its trigger</span></div><span class="pill pill--next">Next</span></li>
+      <li class="reveal"><div><b>Close sign-ups</b><span>after the second library finishes uploading</span></div><span class="pill pill--next">Next</span></li>
+      <li class="reveal"><div><b>Storage pool across phones, in Go</b><span>four tasks done; paused while I learn every script</span></div><span class="pill pill--hold">Paused</span></li>
+      <li class="reveal"><div><b>One-command installer</b><span>so your drawer can do this too</span></div><span class="pill pill--later">Later</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="section close" id="close" aria-labelledby="close-title">
+  <div class="wrap reveal">
+    <h2 id="close-title">Somewhere in your house there's a drawer like mine.</h2>
+    <div class="actions">
+      <a class="btn btn--primary" href="https://github.com/Jahin-Tazwar/drawercloud">Read the source on GitHub</a>
+      <a class="btn btn--ghost" href="https://github.com/Jahin-Tazwar/drawercloud/blob/main/PROGRESS.md">Read the full build log</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="front">
+  <div class="handle" aria-hidden="true"></div>
+  <div class="wrap front__grid">
+    <p>drawercloud by <a href="https://jahintazwar.netlify.app/">Jahin Tazwar</a>, 2026. MIT license.</p>
+    <ul class="front__links">
+      <li><a href="https://nfa-lang.netlify.app/">NFA, my language</a></li>
+      <li><a href="https://nfa-gambit.netlify.app/">NFA's Gambit, my chess engine</a></li>
+      <li><a href="privacy.html">Privacy policy</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script src="js/site.js?v=9" defer></script>
 </body>
 </html>

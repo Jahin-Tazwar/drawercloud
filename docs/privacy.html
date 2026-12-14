@@ -4,31 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>drawercloud: privacy policy</title>
+<meta name="description" content="drawercloud's privacy policy: the project collects no data, and its optional Google Drive backup uses the drive.file scope only.">
+<meta name="theme-color" content="#17120e">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://jahin-tazwar.github.io/drawercloud/privacy.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/site.css?v=9">
 <style>
-  body { font: 17px/1.6 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1.25rem; color: #1d1d1f; }
-  h1 { font-size: 2rem; line-height: 1.2; margin-bottom: .25rem; }
-  h2 { font-size: 1.4rem; margin-top: 2rem; }
-  a { color: #0a58ca; }
+  .policy { padding-block: clamp(48px, 9vh, 104px); }
+  .policy .sheet { max-width: 46rem; margin-inline: auto; padding: clamp(28px, 5vw, 56px); font-size: 1.0625rem; line-height: 1.65; }
+  .policy h1 { color: var(--ink); font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem); line-height: 1.15; margin-bottom: 8px; }
+  .policy h2 { color: var(--ink); font-size: 1.25rem; margin: 2em 0 0.6em; }
+  .policy a { color: var(--red-ink); }
+  .policy ul { padding-left: 1.2em; margin: 0 0 1em; }
+  .policy li { margin-bottom: 0.5em; }
+  .policy code { font: 500 0.9em var(--mono); background: rgba(42, 34, 25, 0.08); padding: 1px 5px; border-radius: 3px; }
+  .policy .updated { color: var(--ink-soft); margin-bottom: 2em; }
+  .policy .back { margin-top: 2.5em; }
 </style>
 </head>
 <body>
-<h1>Privacy policy</h1>
-<p><em>Last updated: 7 December 2026</em></p>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="backwall">
+  <nav class="nav wrap" aria-label="Main">
+    <a class="brand" href="./" aria-label="drawercloud home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="6" width="6" height="8" rx="1" fill="#f2b33d"/></svg>
+      drawercloud
+    </a>
+    <a class="btn btn--ghost" href="./">Back to the home page</a>
+  </nav>
+</header>
 
-<p>drawercloud is self-hosted software that each person runs on their own devices. There is no drawercloud service and no central server, and the project collects no data from anyone.</p>
+<main id="main" class="policy">
+  <div class="wrap">
+    <article class="sheet">
+      <h1>Privacy policy</h1>
+      <p class="updated"><em>Last updated: 7 December 2026</em></p>
 
-<h2>Google Drive access</h2>
-<p>An installation can optionally copy its own encrypted backup files to its owner's Google Drive using <a href="https://rclone.org">rclone</a>. That access:</p>
-<ul>
-  <li>uses the <code>drive.file</code> scope only, so it can see and manage <strong>only the files it created itself</strong>, never the rest of the Drive;</li>
-  <li>stores only backup files that are encrypted before they leave the owner's device;</li>
-  <li>sends nothing to the drawercloud project or to any third party. Data goes directly between the owner's device and the owner's Google account.</li>
-</ul>
-<p>You can revoke the access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+      <p>drawercloud is self-hosted software that each person runs on their own devices. There is no drawercloud service and no central server, and the project collects no data from anyone.</p>
 
-<h2>Contact</h2>
-<p>Questions: open an issue at <a href="https://github.com/Jahin-Tazwar/drawercloud/issues">github.com/Jahin-Tazwar/drawercloud/issues</a>.</p>
+      <h2>Google Drive access</h2>
+      <p>An installation can optionally copy its own encrypted backup files to its owner's Google Drive using <a href="https://rclone.org">rclone</a>. That access:</p>
+      <ul>
+        <li>uses the <code>drive.file</code> scope only, so it can see and manage <strong>only the files it created itself</strong>, never the rest of the Drive;</li>
+        <li>stores only backup files that are encrypted before they leave the owner's device;</li>
+        <li>sends nothing to the drawercloud project or to any third party. Data goes directly between the owner's device and the owner's Google account.</li>
+      </ul>
+      <p>You can revoke the access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
 
-<p><a href="index.html">Back to the home page</a></p>
+      <h2>Contact</h2>
+      <p>Questions: open an issue at <a href="https://github.com/Jahin-Tazwar/drawercloud/issues">github.com/Jahin-Tazwar/drawercloud/issues</a>.</p>
+
+      <p class="back"><a href="index.html">Back to the home page</a></p>
+    </article>
+  </div>
+</main>
+
+<footer class="front">
+  <div class="handle" aria-hidden="true"></div>
+  <div class="wrap front__grid">
+    <p>drawercloud by <a href="https://jahintazwar.netlify.app/">Jahin Tazwar</a>, 2026. MIT license.</p>
+    <ul class="front__links">
+      <li><a href="./">Home</a></li>
+      <li><a href="https://github.com/Jahin-Tazwar/drawercloud">Source on GitHub</a></li>
+    </ul>
+  </div>
+</footer>
 </body>
 </html>
