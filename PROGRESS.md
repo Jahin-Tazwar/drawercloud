@@ -237,7 +237,7 @@ Research is complete: see [RESEARCH.md](RESEARCH.md). The recommendation is a Cl
   - Design and plan approved: [design/2026-12-07-storage-pool-design.md](design/2026-12-07-storage-pool-design.md) and [design/2026-12-08-storage-pool-plan.md](design/2026-12-08-storage-pool-plan.md), decisions D12–D17.
   - Tasks 0–1 are done. Go 1.27.4 is installed on the PC.
 
-**Current: the 7-day uptime test, run 4, on permanent power. Started 2026-12-07 14:16 (+0600), ends ~2026-12-14 14:16.**
+**The 7-day uptime test, run 4, on permanent power: 2026-12-07 14:16 to 2026-12-14 14:18 (+0600). Result: itel PASS, realme FAIL (see below).**
 - **Power:** both phones are off the PC and on the user's permanent chargers.
   - The realme reports `PLUGGED_AC`.
   - The itel's charger reports as `PLUGGED_USB` (+540 mA, enough at idle). "Stay awake" (`7`) covers USB too, so `mStayOn=true`.
@@ -248,11 +248,14 @@ Research is complete: see [RESEARCH.md](RESEARCH.md). The recommendation is a Cl
   - **realme:** went from 100% to only 96%, because **ColorOS suspended Termux while it was unplugged**, despite the wake lock and the Recents lock. The heartbeat came only every 11–25 min (20 gaps), and the wake lock was re-taken 20 times. It went back to normal the moment power returned.
   - **For the pool:** during a power cut the realme will drop out (marked offline), and its full-size photos can't open until power returns. Uploads keep going to the itel. That's the designed "offline ≠ lost" path (spec §5.5), and chaos drill 3 should cover it.
   - The 2026-12-08 03:30 backup reached both the realme and Drive (3.3 MB). After the outage, all alerts are resolved on both phones.
-- **Second power cut, 2026-12-10 18:51–19:49.** Same pattern: the realme went silent on battery and `realme-alive` went DOWN, then check-ins resumed when power returned (verified: cron ran, a manual check-in got `OK`). No "up" notification arrived; still to check whether healthchecks.io's ntfy integration notifies on **up**.
+- **Second power cut, 2026-12-10 18:51–19:49.** Same pattern: the realme went silent on battery and `realme-alive` went DOWN, then check-ins resumed when power returned (verified: cron ran, a manual check-in got `OK`). No "up" notification arrived at first; the owner then enabled **up** notifications for the ntfy integration on healthchecks.io (2026-12-11).
 - **realme: Termux killed while plugged in, 2026-12-11 ~11:50.** Last heartbeat before the kill: 100%, 23 °C, `PLUGGED_AC`, internet 1, wake lock 1. Termux was still locked in Recents. Tailscale stayed up (the PC saw it), but SSH was refused. The owner rebooted at ~14:50; everything came back via Termux:Boot.
   - **Suspected cause (unconfirmed):** ColorOS's power watchdog (oppoguardelf) killing Termux for "abnormal power consumption". A battery notification was showing, but the reboot cleared it before anyone read it. Next time: screenshot the notifications **before** rebooting.
+  - **More evidence (2026-12-14):** a "Power consumption control: 1 app(s) consuming power in the background" notification was found, posted *after* the reboot (so probably the 17:40 4-min gap that day, not the kill itself). It names no app; tapping it opens App battery management, where Termux, Termux:API, Termux:Boot and Tailscale **already** have "Allow background activity" and "Allow auto launch" on. So the per-app switches don't stop this watchdog; likely trigger: Termux's permanent wake lock. Settings → Battery shows no separate switch for it. Open question for pool prep: find a way to exempt Termux (e.g. via ADB) or avoid the trigger.
+  - **Day-7 result (2026-12-14 14:18, 168.0 h):** itel **passes**: 0 gaps over 3 min, 1 boot (ours, at setup), max 35.6 °C, rode out both power cuts on battery (438 unplugged lines, no gaps). realme fails on this kill alone (power-cut gaps are external). Note: `check-uptime.sh` hides the downtime *before* a BOOT line (it resets its timer), so the 3 h kill didn't show as a GAP; fix later.
   - **Matters for the pool:** a killed Termux on the realme makes its stored photos unavailable until someone reboots it. If it recurs, look for a fix (e.g. a ColorOS whitelist we missed) before the realme holds real data.
   - Diagnosis method written up in RUNBOOK.md, "Diagnosing a node that's down". Lesson: `tailscale ping` timed out while SSH worked; test SSH, not ping.
+- **User 2's iPhone off the tailnet (2026-12-10/11):** he turns Tailscale off because bKash refuses to run while any VPN is on. iOS Tailscale has no per-app split tunneling, and it wouldn't help anyway: bKash checks whether a VPN is active, not where its traffic goes. Proposed fix: an iOS Shortcuts automation (bKash opened → Tailscale Disconnect; bKash closed → Connect). Until then, his Ente backup only runs while he remembers to turn Tailscale back on.
 - **Pass criteria at day 7:** no gaps over 3 min that we didn't cause; any reboot recovered by itself; temperature stays reasonable (under ~40 °C); the battery holds at ~100% with no unplugged lines.
 
 *(Older note, superseded:)* the 7-day uptime test restarts on 2026-12-05 (~14:50), after the Hiber fix. The phone is on a wall charger, unplugged from the PC, screen off. Log: `~/heartbeat.csv` (columns: time, battery %, temperature °C, plug state, internet 1/0). Lines before 14:49 belong to the failed first run. Check gaps over 180 s, BOOT lines, `net=0` runs and maximum temperature at day 1 and day 7.
@@ -284,8 +287,8 @@ Nothing is installed or deployed yet. We were preparing Windows to run Linux con
 ## Next task
 
 (Updated 2026-12-07; the Windows/WSL task below this line of history is superseded by the phone-node architecture.)
-1. **The 7-day uptime test is running** (since 2026-12-07 14:16). Check it at day 1 (~2026-12-08) and day 7 (~2026-12-14) with `bash node/phase0/check-uptime.sh`.
-2. **Storage pool, Task 2: the owner's Go warm-up.** Do *A Tour of Go*, then the two exercises in `learn/` (see the plan). Then Task 3.
+1. **Done 2026-12-14:** 7-day uptime test (itel pass, realme fail on the ColorOS kill; details under run 4). Run the check with Git's bash: `& "C:\Program Files\Git\bin\bash.exe" node/phase0/check-uptime.sh` (plain `bash` in PowerShell may pick WSL's, whose ssh ignores `~/.ssh/config`). The realme fix is the hands-on exercise after walkthrough Module 3.
+2. **System walkthrough (2026-12-11, about 2 weeks):** the owner learns the running system, including reading every script, before more pool work. Routine and checklist in `learn/walkthrough.md` (private, git-ignored). **The pool is paused here**: Tasks 0-3 are done on branch `pool`; Task 4 (placement) resumes after the walkthrough's Module 7.
 3. **Lockdown:** remove the hardcoded codes, `disable-registration: true`, set `internal.admins`. Do this after user 2's backup finishes.
 
 ## Open questions
