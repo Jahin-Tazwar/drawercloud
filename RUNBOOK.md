@@ -57,6 +57,9 @@ Test from the outside in. **The first link that fails is the problem**; everythi
 4. **Before you fix anything, capture the evidence.** A reboot wipes it.
    - Screenshot the notification shade, especially any battery or "abnormal power consumption" message. **Don't tap "Optimise"/"Restrict"/"Stop"** on it: that tells the OS to restrict Termux permanently.
    - Check Recents: are Termux and Tailscale still locked?
+   - **Save Android's kill log (USB + ADB, from the PC).** It records which process stopped Termux and why, and a reboot erases it. Save it outside the repo (it's a raw device log):
+     `adb logcat -b all -d > $HOME\Desktop\<node>-kill-<date>.txt`
+     Then look for the cause: `Select-String -Path $HOME\Desktop\<node>-kill-<date>.txt -Pattern 'com.termux' | Select-String -Pattern 'kill|died|Force stopping|lmk'`
 5. **Fix:** reboot the phone (power button → Restart). Termux:Boot runs `start-node.sh`, which restarts sshd, cron and the heartbeat properly. Opening the Termux app also works, but then the heartbeat is tied to that window.
 6. **Verify:** `ssh node-<x> "tail -3 ~/heartbeat.csv"` shows a `BOOT` line and fresh lines a minute apart. healthchecks.io turns green within 5 minutes.
 7. **Find when it died:** `ssh node-<x> "grep -B 3 BOOT ~/heartbeat.csv | tail -4"`. The last normal line before `BOOT` is the moment Termux stopped. Its columns (plug state, temperature, internet, wake lock) rule causes in or out. Write it in PROGRESS.md so patterns show up.

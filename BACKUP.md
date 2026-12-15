@@ -48,7 +48,7 @@ The first drill, on 2026-12-07, passed: 7 files and 14 object keys restored.
 
 - **Google Drive uses our own OAuth client** (resolved 2026-12-07).
   - It's the Google Cloud project `personal-cloud-backup`. The client ID and secret are in Bitwarden ("Personal Cloud – rclone Google client").
-  - The app is **published (In production)**, so tokens don't expire after 7 days. Scope is `drive.file` only. Branding uses https://jahin-tazwar.github.io/drawercloud/ (home + privacy.html).
+  - The app is **published (In production)**, so tokens don't expire after 7 days. **But** a sign-in made while the app was still in Testing keeps its 7-day expiry: the 2026-12-07 sign-in failed on 2026-12-15 with `invalid_grant`. Re-signed in on 2026-12-15 (after publishing); if Drive still works after 2026-12-22, that was the cause. Scope is `drive.file` only. Branding uses https://jahin-tazwar.github.io/drawercloud/ (home + privacy.html).
   - If Drive ever fails with an auth error: `ssh -t -L 53682:127.0.0.1:53682 node-itel`, then `rclone config reconnect gdrive:` and open the printed link on the PC.
   - **Leftover:** an older `personal-cloud-backups` folder in Drive holds one test backup made with rclone's old shared client. The new client can't see it (`drive.file`), so retention won't prune it. Delete it by hand in the Drive website if you like.
 - **Failed backups alert** (since 2026-12-07).
