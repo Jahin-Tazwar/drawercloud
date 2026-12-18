@@ -5,33 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>drawercloud: privacy policy</title>
 <meta name="description" content="drawercloud's privacy policy: the project collects no data, and its optional Google Drive backup uses the drive.file scope only.">
-<meta name="theme-color" content="#17120e">
+<meta name="theme-color" content="#0c0d0e">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://jahin-tazwar.github.io/drawercloud/privacy.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/site.css?v=9">
+<link rel="stylesheet" href="css/site.css?v=20">
 <style>
-  .policy { padding-block: clamp(48px, 9vh, 104px); }
-  .policy .sheet { max-width: 46rem; margin-inline: auto; padding: clamp(28px, 5vw, 56px); font-size: 1.0625rem; line-height: 1.65; }
-  .policy h1 { color: var(--ink); font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem); line-height: 1.15; margin-bottom: 8px; }
-  .policy h2 { color: var(--ink); font-size: 1.25rem; margin: 2em 0 0.6em; }
-  .policy a { color: var(--red-ink); }
-  .policy ul { padding-left: 1.2em; margin: 0 0 1em; }
+  .policy { padding-block: calc(var(--bar-h) + clamp(40px, 8vh, 96px)) clamp(64px, 10vh, 120px); }
+  .policy .sheet { max-width: 44rem; font-size: 1.0625rem; line-height: 1.68; color: var(--text-2); }
+  .policy h1 { font: 850 clamp(2.4rem, 1.4rem + 3vw, 4rem)/0.98 var(--sans); letter-spacing: -0.04em; color: var(--text); margin-bottom: 14px; }
+  .policy h2 { font: 750 1.35rem/1.2 var(--sans); letter-spacing: -0.02em; color: var(--text); margin: 2.2em 0 0.6em; }
+  .policy p, .policy ul { margin: 0 0 1em; }
+  .policy a { color: var(--signal); }
+  .policy ul { padding-left: 1.2em; list-style: disc; }
   .policy li { margin-bottom: 0.5em; }
-  .policy code { font: 500 0.9em var(--mono); background: rgba(42, 34, 25, 0.08); padding: 1px 5px; border-radius: 3px; }
-  .policy .updated { color: var(--ink-soft); margin-bottom: 2em; }
+  .policy .updated { color: var(--text-3); margin-bottom: 2.4em; }
+  .policy .updated em { font-style: normal; }
   .policy .back { margin-top: 2.5em; }
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="backwall">
-  <nav class="nav wrap" aria-label="Main">
-    <a class="brand" href="./" aria-label="drawercloud home">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="6" width="6" height="8" rx="1" fill="#f2b33d"/></svg>
-      drawercloud
+<header class="bar is-solid">
+  <nav class="bar__in" aria-label="Main">
+    <a class="mark" href="./" aria-label="drawercloud home">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="1.5" width="10" height="17" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="7.6" y="6" width="4.8" height="6" rx="0.8" fill="#6cd3ff"/></svg>
+      <span>drawercloud</span>
     </a>
-    <a class="btn btn--ghost" href="./">Back to the home page</a>
+    <a class="btn" href="./">Back to the home page</a>
   </nav>
 </header>
 
@@ -60,11 +61,10 @@
   </div>
 </main>
 
-<footer class="front">
-  <div class="handle" aria-hidden="true"></div>
-  <div class="wrap front__grid">
+<footer class="foot">
+  <div class="wrap foot__in">
     <p>drawercloud by <a href="https://jahintazwar.netlify.app/">Jahin Tazwar</a>, 2026. MIT license.</p>
-    <ul class="front__links">
+    <ul>
       <li><a href="./">Home</a></li>
       <li><a href="https://github.com/Jahin-Tazwar/drawercloud">Source on GitHub</a></li>
     </ul>

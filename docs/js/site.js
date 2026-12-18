@@ -1,347 +1,981 @@
-// drawercloud site: menu, hero replay and drag, reveal-on-scroll, the journey cable,
-// and two pinned scenes that play as you scroll (one photo; the 168-hour week).
+/* drawercloud, "Night shift". One rAF loop driven by scroll, cached layout reads, transforms only.
+   Every sequence can be interrupted; reduced motion jumps between frames instead of animating. */
 (() => {
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  'use strict';
+  const d = document;
+  const $ = (s, c = d) => c.querySelector(s);
+  const $$ = (s, c = d) => Array.from(c.querySelectorAll(s));
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-  const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
-
-  // ---------- menu (small screens) ----------
-  const nav = $('.nav');
-  const toggle = $('.menu-toggle');
-  if (nav && toggle) {
-    const setOpen = (open) => {
-      nav.dataset.open = String(open);
-      toggle.setAttribute('aria-expanded', String(open));
-      toggle.textContent = open ? 'Close' : 'Menu';
-      document.body.style.overflow = open ? 'hidden' : '';
-    };
-    toggle.addEventListener('click', () => setOpen(nav.dataset.open !== 'true'));
-    $$('.nav__links a', nav).forEach((a) => a.addEventListener('click', () => setOpen(false)));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.dataset.open === 'true') { setOpen(false); toggle.focus(); } });
-  }
-
-  // ---------- hero: the itel replays the 8 December power cut ----------
-  // Only the real points from the build log: the cut began at 05:35 on 100% and ended at 11:53 on 86%.
-  // The hours between are summed up, not invented.
-  const replay = [
-    ['05:33', '100%', 'AC'], ['05:34', '100%', 'AC'], ['05:35', '100%', 'BAT'],
-    ['skip', 'a line every minute'], ['skip', '378 minutes on battery'],
-    ['11:52', '86%', 'BAT'], ['11:53', '86%', 'AC'],
-  ];
-  const list = $('[data-replay]');
-  const batt = $('[data-batt]');
-  const replayBtn = $('[data-replay-btn]');
-  let timer = null;
-  const lineEl = ([t, b, p]) => {
-    const li = document.createElement('li');
-    if (t === 'skip') { li.textContent = `  ⋮ ${b}`; li.className = 'skip'; return li; }
-    li.textContent = `${t} ${b.padStart(4, ' ')} ${p}`;
-    if (p === 'BAT') li.className = 'bat';
-    return li;
+  const svg = (tag, attrs, parent) => {
+    const n = d.createElementNS(SVGNS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
   };
-  const finish = () => {
-    const done = document.createElement('li');
-    done.className = 'done';
-    done.textContent = '6 h 18 min on battery, 0 gaps';
-    list.append(done);
-    if (replayBtn) replayBtn.hidden = false;
+  const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduce = mqReduce.matches;
+  const absTop = n => n.getBoundingClientRect().top + scrollY;
+
+  // deterministic noise, so ciphertext never flickers between frames
+  const hash = (x, y, s) => {
+    let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
   };
-  const runReplay = () => {
-    if (!list) return;
-    clearInterval(timer);
-    list.replaceChildren();
-    if (replayBtn) replayBtn.hidden = true;
-    if (reduceMotion) {
-      replay.forEach((r) => list.append(lineEl(r)));
-      if (batt) batt.textContent = '86%';
-      finish();
-      return;
+  const cipherColor = (i, j) => {
+    if (hash(i, j, 3) > 0.965) return '#2c6c84';
+    const v = 18 + Math.floor(hash(i, j, 11) * 44);
+    return `rgb(${v},${v + 2},${v + 4})`;
+  };
+
+  /* ---------- the photograph: a dusk sea, painted once ---------- */
+  function paintPhoto(w, h) {
+    const c = d.createElement('canvas');
+    c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    const hz = Math.round(h * 0.6), sunX = w * 0.58;
+    let g = x.createLinearGradient(0, 0, 0, hz);
+    g.addColorStop(0, '#142036');
+    g.addColorStop(0.42, '#34405e');
+    g.addColorStop(0.76, '#a4553a');
+    g.addColorStop(1, '#f2a65c');
+    x.fillStyle = g; x.fillRect(0, 0, w, hz);
+    g = x.createRadialGradient(sunX, hz - 6, 4, sunX, hz - 6, w * 0.55);
+    g.addColorStop(0, 'rgba(255,214,150,0.75)');
+    g.addColorStop(0.35, 'rgba(244,160,96,0.25)');
+    g.addColorStop(1, 'rgba(244,160,96,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, hz);
+    x.fillStyle = 'rgba(236,148,96,0.32)';
+    [[0.22, 0.3, 0.3, 0.018], [0.7, 0.36, 0.26, 0.014], [0.45, 0.46, 0.34, 0.012], [0.12, 0.5, 0.2, 0.01]].forEach(([cx, cy, rw, rh]) => {
+      x.beginPath(); x.ellipse(w * cx, h * cy, w * rw, h * rh, 0, 0, Math.PI * 2); x.fill();
+    });
+    x.fillStyle = '#ffe4b4';
+    x.beginPath(); x.arc(sunX, hz - 2, w * 0.075, 0, Math.PI * 2); x.fill();
+    g = x.createLinearGradient(0, hz, 0, h);
+    g.addColorStop(0, '#3a3b4c');
+    g.addColorStop(1, '#0c1220');
+    x.fillStyle = g; x.fillRect(0, hz, w, h - hz);
+    for (let i = 0; i < 44; i++) {
+      const y = hz + 2 + i * ((h - hz) / 46);
+      const k = 1 - i / 46;
+      const width = w * 0.5 * k * (0.35 + hash(i, 1, 21) * 0.65);
+      x.fillStyle = `rgba(246,178,108,${(0.62 * k).toFixed(3)})`;
+      x.fillRect(sunX - width / 2 + (hash(i, 2, 21) - 0.5) * 18, y, width, 1.6);
     }
-    let i = 0;
-    timer = setInterval(() => {
-      const row = replay[i];
-      list.append(lineEl(row));
-      while (list.children.length > 7) list.firstElementChild.remove();
-      if (batt && row[0] !== 'skip') batt.textContent = row[1];
-      i += 1;
-      if (i === replay.length) { clearInterval(timer); setTimeout(finish, 300); }
-    }, 520);
+    x.fillStyle = '#10151f';
+    x.beginPath();
+    x.moveTo(0, hz - 30); x.lineTo(36, hz - 38); x.lineTo(70, hz - 26); x.lineTo(104, hz - 10); x.lineTo(132, hz); x.lineTo(0, hz);
+    x.closePath(); x.fill();
+    x.fillStyle = 'rgba(255,226,180,0.5)'; x.fillRect(132, hz, w - 132, 1);
+    return c;
+  }
+
+  // photo → pixels → ciphertext; e runs 0..1
+  const scratch = d.createElement('canvas');
+  function drawCipher(ctx, photo, e) {
+    const W = ctx.canvas.width, H = ctx.canvas.height, BS = 12;
+    if (e <= 0) { ctx.imageSmoothingEnabled = true; ctx.drawImage(photo, 0, 0, W, H); return; }
+    const bs = Math.max(1, Math.round(1 + clamp(e / 0.4) * (BS - 1)));
+    const sw = Math.ceil(W / bs), sh = Math.ceil(H / bs);
+    scratch.width = sw; scratch.height = sh;
+    const sx = scratch.getContext('2d');
+    sx.imageSmoothingEnabled = true;
+    sx.drawImage(photo, 0, 0, sw, sh);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(scratch, 0, 0, sw, sh, 0, 0, sw * bs, sh * bs);
+    const q = clamp((e - 0.4) / 0.6);
+    if (q <= 0) return;
+    // ciphertext is written top to bottom, a few rows at a time, with a ragged front
+    const front = q * 1.2 - 0.1;
+    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
+      if (j / sh + hash(i, j, 7) * 0.12 < front) { ctx.fillStyle = cipherColor(i, j); ctx.fillRect(i * bs, j * bs, bs, bs); }
+    }
+    if (q < 1) {
+      ctx.fillStyle = 'rgba(108, 211, 255, 0.55)';
+      ctx.fillRect(0, Math.round(clamp(front) * H) - 1, W, 2);
+    }
+  }
+  function noiseTile(cols, rows, size, seed) {
+    const c = d.createElement('canvas');
+    c.width = cols * size; c.height = rows * size;
+    const x = c.getContext('2d');
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      x.fillStyle = cipherColor(i, j + seed); x.fillRect(i * size, j * size, size, size);
+    }
+    return c.toDataURL();
+  }
+
+  const PHOTO = paintPhoto(270, 360);
+
+  /* ---------- top bar and menu ---------- */
+  const bar = $('[data-bar]'), menu = $('[data-menu]');
+  const setMenu = open => {
+    menu.setAttribute('aria-expanded', String(open));
+    menu.textContent = open ? 'Close' : 'Menu';
+    bar.classList.toggle('is-open', open);
   };
-  if (list) {
-    setTimeout(runReplay, reduceMotion ? 0 : 1600);
-    replayBtn && replayBtn.addEventListener('click', runReplay);
-  }
-
-  // ---------- marquee: duplicate each track so the loop is seamless; a pause button for everyone ----------
-  const marquee = $('[data-marquee]');
-  if (marquee) {
-    $$('.marquee__row', marquee).forEach((row) => {
-      const copy = $('.marquee__track', row).cloneNode(true);
-      copy.setAttribute('aria-hidden', 'true');
-      row.append(copy);
-    });
-    const btn = $('[data-marquee-toggle]', marquee);
-    if (btn) btn.addEventListener('click', () => {
-      const paused = marquee.classList.toggle('is-paused');
-      btn.setAttribute('aria-pressed', String(paused));
-      btn.textContent = paused ? 'Play' : 'Pause';
+  if (menu) {
+    menu.addEventListener('click', () => setMenu(menu.getAttribute('aria-expanded') !== 'true'));
+    $$('#nav-links a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+    d.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') { setMenu(false); menu.focus(); }
     });
   }
 
-  // ---------- hero: drag things around the drawer ----------
-  const floor = $('[data-floor]');
-  if (floor) {
-    $$('.thing', floor).forEach((el) => {
-      let start = null;
-      el.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0 || start) return;
-        start = { x: e.clientX, y: e.clientY, dx: parseFloat(el.style.getPropertyValue('--dx')) || 0, dy: parseFloat(el.style.getPropertyValue('--dy')) || 0, id: e.pointerId };
-        el.setPointerCapture(e.pointerId);
-        el.classList.add('is-dragging');
-      });
-      el.addEventListener('pointermove', (e) => {
-        if (!start || e.pointerId !== start.id) return;
-        const f = floor.getBoundingClientRect();
-        const r = el.getBoundingClientRect();
-        const curX = parseFloat(el.style.getPropertyValue('--dx')) || 0;
-        const curY = parseFloat(el.style.getPropertyValue('--dy')) || 0;
-        // keep at least a third of the thing inside the drawer
-        const nx = clamp(start.dx + (e.clientX - start.x), curX - (r.left - f.left) - r.width * 0.66, curX + (f.right - r.right) + r.width * 0.66);
-        const ny = clamp(start.dy + (e.clientY - start.y), curY - (r.top - f.top) - r.height * 0.5, curY + (f.bottom - r.bottom) + r.height * 0.5);
-        el.style.setProperty('--dx', `${nx}px`);
-        el.style.setProperty('--dy', `${ny}px`);
-      });
-      const end = () => { start = null; el.classList.remove('is-dragging'); };
-      el.addEventListener('pointerup', end);
-      el.addEventListener('pointercancel', end);
+  const once = (nodes, fn, threshold = 0.3) => {
+    if (!('IntersectionObserver' in window)) { nodes.forEach(fn); return; }
+    const io = new IntersectionObserver(es => es.forEach(en => {
+      if (en.isIntersecting) { fn(en.target); io.unobserve(en.target); }
+    }), { threshold });
+    nodes.forEach(n => io.observe(n));
+  };
+
+  /* ---------- glide: in-page links travel to their chapter instead of cutting to it ---------- */
+  let glideRun = 0;
+  const GLIDE_STOP = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  function glide(top, focusEl) {
+    const max = d.documentElement.scrollHeight - innerHeight;
+    top = clamp(Math.round(top), 0, max);
+    const from = scrollY, dist = top - from;
+    const land = () => {
+      if (!focusEl) return;
+      if (!focusEl.hasAttribute('tabindex')) focusEl.setAttribute('tabindex', '-1');
+      focusEl.focus({ preventScroll: true });
+    };
+    const id = ++glideRun;
+    if (reduce || Math.abs(dist) < 2) { scrollTo(0, top); land(); return; }
+    // long trips take longer, but never drag: about half a second to a second and a half
+    const dur = clamp(360 + Math.sqrt(Math.abs(dist)) * 9, 520, 1500);
+    const cancel = () => { glideRun++; off(); };
+    const off = () => GLIDE_STOP.forEach(ev => removeEventListener(ev, cancel));
+    GLIDE_STOP.forEach(ev => addEventListener(ev, cancel, { passive: true }));
+    const inOutQuint = k => (k < 0.5 ? 16 * k ** 5 : 1 - Math.pow(-2 * k + 2, 5) / 2);
+    let t0;
+    const step = now => {
+      if (id !== glideRun) return;
+      if (t0 === undefined) t0 = now;
+      const k = clamp((now - t0) / dur);
+      scrollTo(0, from + dist * inOutQuint(k));
+      if (k < 1) requestAnimationFrame(step);
+      else { off(); land(); }
+    };
+    requestAnimationFrame(step);
+  }
+  const padTop = () => parseFloat(getComputedStyle(d.documentElement).scrollPaddingTop) || 80;
+  d.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.classList.contains('skip')) return; // the skip link jumps, as it should
+    const hash = a.getAttribute('href').slice(1);
+    const el = hash ? d.getElementById(hash) : null;
+    if (!el) return;
+    e.preventDefault();
+    if (location.hash !== '#' + hash) history.pushState(null, '', '#' + hash);
+    glide(hash === 'top' ? 0 : absTop(el) - padTop(), hash === 'top' ? null : el);
+  });
+
+  /* ---------- chapter titles rise out of their own baseline, once ---------- */
+  // watch each title's container: a fully clipped element never counts as visible to IntersectionObserver
+  // watch the chapter label beside each title (or its container): a fully clipped element never
+  // counts as visible to IntersectionObserver, and a display:contents parent has no box at all
+  const titleOf = new Map();
+  $$('.ch__title').forEach(t => {
+    const prev = t.previousElementSibling;
+    titleOf.set(prev && prev.classList.contains('ch__id') ? prev : t.parentElement, t);
+  });
+  once([...titleOf.keys()], box => titleOf.get(box).classList.add('is-in'), 0.12);
+
+  /* ---------- 0. opening: a cold open, then the scroll takes over ---------- */
+  const open = $('[data-open]');
+  const O = { t: 1, sx: 0, sy: 0, mx: 0, my: 0, lastE: -1 };
+  const outQuart = t => 1 - Math.pow(1 - t, 4);
+  if (open) {
+    O.rig = $('[data-rig]');
+    O.print = $('[data-print]');
+    O.ctx = $('[data-photo]').getContext('2d');
+    O.copy = $('[data-open-copy]');
+    O.beats = $$('[data-beat]');
+    O.signal = $('[data-signal]');
+    O.itel = $('.device--itel');
+    O.sweep = $('[data-sweep]');
+    O.scene = $('.open__scene');
+    O.narrow = matchMedia('(max-width: 760px)');
+    const grid = $('[data-itel-grid]');
+    const tile = noiseTile(24, 32, 6, 90);
+    for (let k = 0; k < 15; k++) {
+      const i = d.createElement('i');
+      if (k === 4) i.className = 'is-slot';
+      else {
+        i.style.backgroundImage = `url(${tile})`;
+        i.style.backgroundSize = '420% 420%';
+        i.style.backgroundPosition = `${Math.round(hash(k, 1, 5) * 100)}% ${Math.round(hash(k, 2, 5) * 100)}%`;
+      }
+      grid.appendChild(i);
+    }
+    if (!reduce) O.t = 0;
+    const at = (ms, cls) => (reduce ? open.classList.add(cls) : setTimeout(() => open.classList.add(cls), ms));
+    at(650, 'is-lit');
+    at(950, 'is-awake');
+  }
+  const openP = () => clamp((scrollY - C.openTop) / Math.max(1, C.openH - C.vh));
+  const fade = (p, a, b) => clamp((p - a) / (b - a));
+  function renderOpen(p) {
+    if (reduce) p = p < 0.2 ? 0 : p < 0.66 ? 0.45 : 1; // hold three frames
+    const t = ease(p);
+    // the camera starts high and close, then settles; the pointer leans it a few degrees
+    const dolly = 1 - outQuart(O.t), lean = 1 - clamp(p / 0.3);
+    const A = lerp(56, 40, t) + dolly * 7 - O.sy * 3.5 * lean;
+    const B = lerp(-26, -16, t) - dolly * 5 + O.sx * 5 * lean;
+    // on a phone the title owns the lower half; once it scrolls away the camera moves in to fill the frame
+    const co = 1 - clamp(p / 0.16);
+    const lift = O.narrow.matches ? 1 - co : 0;
+    const S = lerp(1, 1.06, p) * (1 + dolly * 0.07) * (1 + 0.22 * lift);
+    O.rig.style.transform = `translate3d(0, ${(dolly * 18 + lift * C.vh * 0.12).toFixed(1)}px, 0) rotateX(${A}deg) rotateZ(${B}deg) scale(${S.toFixed(4)})`;
+    const f = 1 - ease(clamp((p - 0.12) / 0.5)); // 1 = held up to the light, 0 = in its slot
+    const r = 1 - ease(clamp((p - 0.1) / 0.36)); // it turns flat to the phone first, then drops in
+    const dw = C.dw, arc = Math.sin(Math.PI * f) * 0.06 * dw;
+    O.print.style.transform =
+      `translate3d(${(0.12 * dw * f + arc).toFixed(1)}px, ${(-0.42 * dw * f).toFixed(1)}px, ${(0.8 * dw * f).toFixed(1)}px) rotateZ(${(-B * r).toFixed(2)}deg) rotateX(${(-A * r).toFixed(2)}deg) scale(${((1 + 3.2 * f) / 4.2).toFixed(4)})`;
+    // one band of light crosses the glass as the picture resolves, then rides the camera
+    const sw = O.t >= 1 ? 1 : ease(clamp((O.t - 0.3) / 0.55));
+    O.sweep.style.transform = `translate3d(${(-130 + 190 * sw + 30 * t).toFixed(1)}%, 0, 0)`;
+    // the stage dims as it hands over to the first chapter
+    O.scene.style.opacity = (1 - 0.6 * fade(p, 0.86, 1)).toFixed(3);
+    // scrolling locks it into ciphertext; on load it decrypts out of ciphertext
+    const eScroll = clamp((p - 0.2) / 0.36);
+    const eIntro = O.t >= 1 ? 0 : 0.9 * (1 - ease(clamp((O.t - 0.2) / 0.6)));
+    const e = Math.round(Math.max(eScroll, eIntro) * 48) / 48;
+    if (e !== O.lastE) { drawCipher(O.ctx, PHOTO, e); O.lastE = e; }
+    open.classList.toggle('is-landed', f < 0.02);
+    O.copy.style.opacity = co;
+    O.copy.style.transform = `translateY(${(1 - co) * -28}px)`;
+    O.copy.style.visibility = co < 0.02 ? 'hidden' : '';
+    const b1 = Math.min(fade(p, 0.22, 0.3), 1 - fade(p, 0.54, 0.62));
+    const b2 = fade(p, 0.66, 0.74);
+    [b1, b2].forEach((v, k) => {
+      O.beats[k].style.opacity = v;
+      O.beats[k].style.transform = `translateY(${(1 - v) * 18}px)`;
     });
+    O.signal.style.strokeDashoffset = 1 - fade(p, 0.74, 1);
+  }
+  function coldOpen() {
+    if (!open || O.t >= 1) return;
+    const DUR = 2800;
+    let t0;
+    const tick = now => {
+      if (t0 === undefined) t0 = now;
+      O.t = clamp((now - t0) / DUR);
+      if (scrollY < C.openTop + C.openH) renderOpen(openP());
+      if (O.t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  if (open && !reduce && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    let raf = 0;
+    const settle = () => {
+      O.sx += (O.mx - O.sx) * 0.06;
+      O.sy += (O.my - O.sy) * 0.06;
+      if (scrollY < C.openTop + C.openH) renderOpen(openP());
+      raf = Math.abs(O.mx - O.sx) + Math.abs(O.my - O.sy) > 0.002 ? requestAnimationFrame(settle) : 0;
+    };
+    addEventListener('pointermove', e => {
+      O.mx = (e.clientX / innerWidth) * 2 - 1;
+      O.my = (e.clientY / innerHeight) * 2 - 1;
+      if (!raf) raf = requestAnimationFrame(settle);
+    }, { passive: true });
   }
 
-  // ---------- reveal content once as it scrolls in ----------
-  const reveals = $$('.reveal');
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); } });
-    }, { rootMargin: '0px 0px -12% 0px', threshold: 0.12 });
-    reveals.forEach((el) => io.observe(el));
-  } else {
-    reveals.forEach((el) => el.classList.add('is-in'));
-  }
+  /* ---------- 1. discovery: the plates ink themselves once ---------- */
+  once($$('[data-ink]'), n => n.classList.add('is-inked'), 0.25);
 
-  // ---------- scene 1: one photo, followed through the system ----------
-  const photoScene = (() => {
-    const stage = $('[data-stage]');
-    if (!stage) return null;
-    const q = (k) => $(`[data-el="${k}"]`, stage);
-    const cards = $$('#photo .stepcard');
-    const ticks = $$('#photo .ticks li');
+  /* ---------- 2. inside: six illustrated plates that pull apart as you read ---------- */
+  const stackSvg = $('[data-stack-svg]');
+  const ST = { gap: 16, k: -1, hot: -1, plates: [], played: false };
+  if (stackSvg) {
+    const LAYERS = [
+      ['Android 14 Go', 'stock, unrooted'], ['Termux', 'Linux, as an app'], ['PostgreSQL 18', 'the records'],
+      ['versitygw', 'S3 on the disk'], ['museum', "Ente's server"]
+    ];
+    const cx = 172, a = 130, b = 65, t = 9, base = 600;
+    ST.base = base;
+    // a flat 168 x 168 drawing, laid onto the plate's top face
+    const ISO = `matrix(${a / 168} ${b / 168} ${-a / 168} ${b / 168} ${cx} ${-b})`;
+    const defs = svg('defs', {}, stackSvg);
+    const lg = svg('linearGradient', { id: 'pl-top', x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
+    svg('stop', { offset: 0, 'stop-color': '#24272a' }, lg);
+    svg('stop', { offset: 1, 'stop-color': '#111214' }, lg);
+    const rg = svg('radialGradient', { id: 'pl-floor' }, defs);
+    svg('stop', { offset: 0, 'stop-color': '#000', 'stop-opacity': 0.75 }, rg);
+    svg('stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0 }, rg);
+    svg('ellipse', { cx, cy: base + 22, rx: 168, ry: 70, fill: 'url(#pl-floor)' }, stackSvg);
 
-    // a small photo, 10 x 8 tiles: a sunset over hills. Each tile turns into ciphertext.
-    const COLS = 10, ROWS = 8, S = 12;
-    const tilesG = $('[data-tiles]', stage);
-    let seed = 7;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    const mix = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
-    const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
-    const tiles = [];
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        let col;
-        const hill1 = 5.2 - Math.sin((c + 1) * 0.55) * 0.9;
-        const hill2 = 6.3 - Math.cos(c * 0.7) * 0.5;
-        const dSun = Math.hypot(c - 6.4, r - 3.4);
-        if (r >= hill2) col = [38, 47, 30];
-        else if (r >= hill1) col = [72, 84, 52];
-        else if (dSun < 1.3) col = [255, 226, 160];
-        else {
-          const t = r / 5;
-          col = t < 0.5 ? mix([58, 70, 118], [214, 120, 98], t * 2) : mix([214, 120, 98], [242, 179, 61], (t - 0.5) * 2);
-          if (dSun < 2.4) col = mix(col, [255, 210, 140], (2.4 - dSun) / 2.4 * 0.6);
+    const R = (g, x, y, w, h, cls, rx = 0) => svg('rect', { x, y, width: w, height: h, rx, class: cls }, g);
+    const L = (g, dd, cls) => svg('path', { d: dd, class: cls }, g);
+    const T = (g, x, y, txt, cls, anchor = 'start') => { const n = svg('text', { x, y, class: cls, 'text-anchor': anchor }, g); n.textContent = txt; return n; };
+    const C2 = (g, x, y, r, cls) => svg('circle', { cx: x, cy: y, r, class: cls }, g);
+    const ART = [
+      g => { // Android: the board underneath everything
+        R(g, 10, 10, 148, 148, 'a-edge', 16);
+        R(g, 60, 60, 48, 48, 'a-chip', 4); T(g, 84, 89, 'SoC', 'a-t', 'middle');
+        for (let i = 0; i < 6; i++) {
+          const o = 66 + i * 7.2;
+          L(g, `M${o} 60 V52 M${o} 108 V116 M60 ${o} H52 M108 ${o} H116`, 'a-pin');
         }
-        const g = svgEl('g', { transform: `translate(${c * S} ${r * S})` });
-        const base = svgEl('rect', { width: S - 1, height: S - 1, fill: '#1a140f' });
-        const px = svgEl('rect', { width: S - 1, height: S - 1, fill: rgb(col) });
-        const hex = svgEl('text', { x: 1, y: 8.5, class: 'tile-hex', opacity: 0 });
-        hex.textContent = Math.floor(rnd() * 256).toString(16).padStart(2, '0');
-        g.append(base, px, hex);
-        tilesG.append(g);
-        tiles.push({ px, hex, at: (c / COLS) * 0.45 + rnd() * 0.3 });
+        R(g, 22, 22, 36, 20, 'a-chip', 2); T(g, 40, 35, 'RAM', 'a-t', 'middle');
+        R(g, 110, 22, 36, 28, 'a-chip', 2); T(g, 128, 39, 'flash', 'a-t', 'middle');
+        L(g, 'M58 32 H80 V52 M110 36 H92 V52 M84 116 V134 H36 V60 M116 92 H140 V132', 'a-trace');
+        T(g, 22, 150, 'Android 14 Go', 'a-t');
+      },
+      g => { // Termux: a Linux userland, as an app
+        R(g, 14, 16, 140, 136, 'a-edge', 8);
+        L(g, 'M14 32 H154', 'a-trace');
+        [24, 32, 40].forEach(x => C2(g, x, 24, 2.4, 'a-dot'));
+        ['$ pg_ctl start', '$ versitygw …', '$ ./museum', '$ sshd -p 8022'].forEach((s, i) => T(g, 22, 54 + i * 19, s, 'a-t a-mono'));
+        T(g, 22, 130, '$', 'a-t a-mono'); R(g, 32, 121, 6, 11, 'a-cursor');
+      },
+      g => { // PostgreSQL: who owns each file, and its locked key
+        R(g, 16, 18, 136, 132, 'a-edge', 6);
+        R(g, 16, 18, 136, 20, 'a-head', 6);
+        T(g, 24, 32, 'file', 'a-t'); T(g, 68, 32, 'owner', 'a-t'); T(g, 110, 32, 'key', 'a-t');
+        R(g, 17, 75, 134, 18, 'a-row');
+        for (let r = 1; r < 7; r++) L(g, `M16 ${38 + r * 18.6} H152`, 'a-trace');
+        L(g, 'M62 38 V150 M104 38 V150', 'a-trace');
+        for (let r = 0; r < 6; r++) [[22, 34], [68, 30], [110, 36]].forEach(([x, w], c) =>
+          R(g, x, 44 + r * 18.6, Math.round(w * (0.45 + hash(r, c, 31) * 0.55)), 6, 'a-bar', 2));
+      },
+      g => { // versitygw: objects on the itel's disk, one slot waiting
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+          const x = 22 + c * 26, y = 22 + r * 26;
+          if (r === 2 && c === 2) { R(g, x, y, 20, 20, 'a-slot', 3); continue; }
+          R(g, x, y, 20, 20, 'a-obj', 3).style.fill = cipherColor(c + 40, r + 52);
+        }
+        T(g, 22, 160, '~/cloud/s3', 'a-t a-mono');
+      },
+      g => { // museum: hands out upload addresses, keeps the books
+        C2(g, 84, 84, 26, 'a-ring'); C2(g, 84, 84, 15, 'a-ring a-ring--in'); C2(g, 84, 84, 5, 'a-core');
+        [[84, 20, 92, 30, 'start', 'upload URL'], [148, 84, 140, 98, 'end', 'owners'], [84, 148, 92, 144, 'start', 'locked keys'], [20, 84, 28, 98, 'start', ':8080']]
+          .forEach(([x, y, lx, ly, an, s]) => {
+            const dx = x - 84, dy = y - 84, n = Math.hypot(dx, dy);
+            L(g, `M${84 + (dx / n) * 26} ${84 + (dy / n) * 26} L${x} ${y}`, 'a-trace');
+            C2(g, x, y, 4, 'a-node'); T(g, lx, ly, s, 'a-t', an);
+          });
       }
+    ];
+
+    // Tailscale is not a floor of the stack: it is the fence around all of it
+    const fenceBack = svg('g', { class: 'fence fence--back' }, stackSvg);
+    ST.plates = LAYERS.map(([name, job], i) => {
+      const g = svg('g', { class: 'pl' }, stackSvg);
+      svg('path', { class: 'pl__l', d: `M${cx - a} 0 L${cx} ${b} L${cx} ${b + t} L${cx - a} ${t} Z` }, g);
+      svg('path', { class: 'pl__r', d: `M${cx} ${b} L${cx + a} 0 L${cx + a} ${t} L${cx} ${b + t} Z` }, g);
+      svg('path', { class: 'pl__top', d: `M${cx} ${-b} L${cx + a} 0 L${cx} ${b} L${cx - a} 0 Z` }, g);
+      ART[i](svg('g', { class: 'art', transform: ISO }, g));
+      svg('path', { class: 'pl__flash', d: `M${cx} ${-b} L${cx + a} 0 L${cx} ${b} L${cx - a} 0 Z` }, g);
+      svg('path', { class: 'pl__lead', d: `M${cx + a + 6} 0 H${cx + a + 36}` }, g);
+      T(g, cx + a + 44, 4, name, 'pl__name');
+      T(g, cx + a + 44, 21, job, 'pl__job');
+      return g;
+    });
+
+    const fence = svg('g', { class: 'fence' }, stackSvg);
+    const FA = a + 24, FB = b + 12;
+    const fp = {};
+    ['face', 'top', 'edge'].forEach(k => { fp[k] = svg('path', { class: 'fence__' + k }, k === 'face' ? fenceBack : fence); });
+    fp.back = svg('path', { class: 'fence__back' }, fenceBack);
+    svg('path', { class: 'pl__lead fence__lead' }, fence);
+    const fName = T(fence, cx + a + 44, 0, 'Tailscale', 'pl__name');
+    const fJob = T(fence, cx + a + 44, 0, 'around all of it, the only door', 'pl__job');
+    ST.fence = fence;
+    ST.fenceTop = () => ST.plateY(4) - b - 14 - ST.gap * 0.3;
+    ST.placeFence = () => {
+      const yT = ST.fenceTop(), yB = base + t + 12;
+      const L = cx - FA, R = cx + FA;
+      fp.top.setAttribute('d', `M${cx} ${yT - FB} L${R} ${yT} L${cx} ${yT + FB} L${L} ${yT} Z`);
+      fp.edge.setAttribute('d', `M${L} ${yT} V${yB} L${cx} ${yB + FB} L${R} ${yB} V${yT} M${cx} ${yT + FB} V${yB + FB}`);
+      fp.back.setAttribute('d', `M${L} ${yB} L${cx} ${yB - FB} L${R} ${yB} M${cx} ${yT - FB} V${yB - FB}`);
+      fp.face.setAttribute('d', `M${L} ${yT} L${cx} ${yT + FB} L${R} ${yT} V${yB} L${cx} ${yB + FB} L${L} ${yB} Z`);
+      fence.querySelector('.fence__lead').setAttribute('d', `M${R + 6} ${yT} H${cx + a + 36}`);
+      fName.setAttribute('y', yT + 4); fJob.setAttribute('y', yT + 21);
+    };
+
+    // the photo: a lit tile that drops through the fence and museum, and lands in versitygw's empty slot
+    const beam = svg('g', { class: 'beam' });
+    svg('path', { class: 'beam__trail', d: `M${cx} -4 V-90` }, beam);
+    const tileG = svg('g', { transform: ISO }, beam);
+    R(tileG, 74, 74, 20, 20, 'beam__tile', 3);
+    ST.beam = beam;
+    ST.plateY = i => base - i * ST.gap;
+    ST.place = () => {
+      ST.plates.forEach((g, i) => {
+        g.style.transform = `translate(0px, ${ST.plateY(i) - (ST.hot === i ? 12 : 0)}px)`;
+      });
+      ST.placeFence();
+    };
+
+    ST.drop = () => {
+      ST.played = true;
+      const done = () => {
+        ST.plates[3].appendChild(beam); beam.style.transform = 'translate(0px, 0px)'; beam.classList.add('is-landed');
+        ST.plates[3].classList.add('is-holding');
+        setTimeout(() => ST.plates[2].classList.add('is-recorded'), reduce ? 0 : 450);
+      };
+      if (reduce) { done(); return; }
+      const DUR = 1700;
+      let t0, last = ST.plates.length, crossed = false;
+      const step = now => {
+        if (t0 === undefined) t0 = now;
+        const q = clamp((now - t0) / DUR);
+        const yF = ST.fenceTop(), y0 = yF - 150, y1 = ST.plateY(3);
+        const yb = lerp(y0, y1, q * q * (3 - 2 * q));
+        if (!crossed && yb >= yF) { crossed = true; fence.classList.add('is-pass'); }
+        let k = 4;
+        for (let i = 0; i < 5; i++) if (ST.plateY(i) >= yb - 0.5) k = i;
+        if (k !== last) {
+          for (let i = k + 1; i <= Math.min(4, last); i++) {
+            const pl = ST.plates[i];
+            pl.classList.remove('is-pass'); void pl.getBBox(); pl.classList.add('is-pass');
+          }
+          ST.plates[k].appendChild(beam); last = k;
+        }
+        beam.style.transform = `translate(0px, ${yb - ST.plateY(k)}px)`;
+        if (q < 1) requestAnimationFrame(step); else done();
+      };
+      requestAnimationFrame(step);
+    };
+
+    const layers = $$('[data-layers] details');
+    const openIdx = () => { let k = -1; layers.forEach((dt, i) => { if (dt.open) k = i; }); return k; };
+    const setHot = i => {
+      ST.hot = i;
+      stackSvg.classList.toggle('has-hot', i >= 0);
+      ST.plates.forEach((g, k) => g.classList.toggle('is-hot', k === i));
+      fence.classList.toggle('is-hot', i === 5);
+      layers.forEach((dt, k) => dt.parentElement.classList.toggle('is-hot', k === i));
+      ST.place();
+    };
+    layers.forEach((dt, i) => {
+      const li = dt.parentElement;
+      li.addEventListener('mouseenter', () => setHot(i));
+      li.addEventListener('mouseleave', () => setHot(openIdx()));
+      dt.addEventListener('toggle', () => setHot(dt.open ? i : openIdx()));
+      dt.querySelector('summary').addEventListener('focus', () => setHot(i));
+      dt.querySelector('summary').addEventListener('blur', () => setHot(openIdx()));
+    });
+    [...ST.plates, fence].forEach((g, i) => {
+      g.addEventListener('mouseenter', () => setHot(i));
+      g.addEventListener('mouseleave', () => setHot(openIdx()));
+    });
+  }
+  // the stack opens with the scroll as the chapter arrives; the photo drops once it is fully open
+  function renderStack(y) {
+    const k = reduce ? 1 : clamp((y + C.vh * 0.7 - C.insideTop) / (C.vh * 0.75));
+    if (Math.abs(k - ST.k) < 0.0005) return;
+    ST.k = k;
+    ST.gap = lerp(15, 100, ease(k));
+    ST.place();
+    stackSvg.classList.toggle('is-open', k > 0.8);
+    if (k >= 0.999 && !ST.played) ST.drop();
+  }
+
+  /* ---------- 3. journey ---------- */
+  const map = $('[data-map]');
+  if (map) {
+    $('[data-map-photo]').setAttribute('href', PHOTO.toDataURL('image/jpeg', 0.86));
+    const cg = $('[data-map-cipher]');
+    for (let j = 0; j < 21; j++) for (let i = 0; i < 13; i++) {
+      const r = svg('rect', { class: 'cipher-cell', x: 52 + i * 8, y: 58 + j * 8, width: 8.6, height: 8.6, fill: cipherColor(i, j + 40) }, cg);
+      r.style.transitionDelay = `${Math.round(hash(i, j, 9) * 520)}ms`;
+    }
+    const disk = $('[data-disk]');
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 11; c++) {
+      svg('rect', { class: 'disk-tile' + (r === 1 && c === 6 ? ' is-new' : ''), x: 202 + c * 19, y: 548 + r * 22, width: 14, height: 17, rx: 2 }, disk);
     }
 
-    // rows that appear on the itel's screen
-    const rowsG = q('rows');
-    const mkRow = (y, text) => { const e = svgEl('text', { class: 'row-line', y, opacity: 0 }); e.textContent = text; rowsG.append(e); return e; };
-    const rowA = mkRow(0, '+ files: 1 row, 1 key');
-    const rowB = mkRow(20, '+ 1 object, encrypted');
-    const rowC = mkRow(40, '03:30 db.age sent');
-
-    const wires = {};
-    ['wire-up', 'wire-realme', 'wire-drive'].forEach((id) => {
-      const path = $(`#${id}`, stage);
-      const fill = $(`#${id}-fill`, stage);
-      const len = path.getTotalLength();
-      fill.style.strokeDasharray = `${len}`;
-      fill.style.strokeDashoffset = `${len}`;
-      wires[id] = { path, fill, len };
+    const wires = { gp: $('.wire--gp', map) };
+    $$('[data-wire]', map).forEach(w => { wires[w.dataset.wire] = w; });
+    // the photo's path burns in behind it like a fuse, in the direction the data moves
+    const FLOW = {};
+    ['tunnel', 'ask', 'put', 'record', 'dump', 'bk1', 'bk2'].forEach(k => {
+      const w = wires[k];
+      if (!w) return;
+      const f = w.cloneNode(false);
+      f.removeAttribute('data-wire');
+      f.setAttribute('class', /^(dump|bk)/.test(k) ? 'flow flow--bk' : 'flow');
+      const L = w.getTotalLength();
+      f.style.strokeDasharray = `${L} ${L}`;
+      f.style.strokeDashoffset = L;
+      w.after(f);
+      FLOW[k] = { el: f, L, frac: 0 };
     });
-    const setWire = (id, f) => { const w = wires[id]; w.fill.style.strokeDashoffset = `${w.len * (1 - f)}`; };
-    const placeOn = (el, id, f) => {
-      const w = wires[id];
-      const pt = w.path.getPointAtLength(w.len * f);
-      el.setAttribute('transform', `translate(${pt.x} ${pt.y})`);
+    const setFlow = (k, frac, rev, animate) => {
+      const F = FLOW[k];
+      if (!F) return;
+      F.el.style.transition = animate ? '' : 'none';
+      F.el.style.strokeDashoffset = (rev ? -1 : 1) * F.L * (1 - frac);
+      F.frac = frac;
     };
+    const nodes = {};
+    $$('[data-node]', map).forEach(n => { nodes[n.dataset.node] = n; });
+    const pk = {};
+    $$('[data-pk]', map).forEach(n => { pk[n.dataset.pk] = n; });
+    const jumps = $$('[data-jump]');
+    const steps = $$('[data-step]');
 
-    const you = q('you'), itel = q('itel'), tunnel = q('tunnel'), packet = q('packet');
-    const pkR = q('pk-realme'), pkD = q('pk-drive'), destR = q('realme'), destD = q('drive');
-    const svc = { museum: $('[data-svc="museum"]', stage), postgres: $('[data-svc="postgres"]', stage), versitygw: $('[data-svc="versitygw"]', stage) };
-    const encStatus = q('enc-status'), uploadText = q('upload-text'), clock = q('clock'), disk = q('disk');
-    let lastStep = -1;
-
-    return (p) => {
-      const x = p * 5;
-      const i = Math.min(4, Math.floor(x));
-      const t = clamp((x - i) / 0.8);
-
-      if (i !== lastStep) {
-        cards.forEach((c, k) => c.classList.toggle('is-on', k === i));
-        ticks.forEach((tk, k) => tk.classList.toggle('on', k <= i));
-        lastStep = i;
-      }
-
-      // 1: encrypt
-      const enc = i > 0 ? 1 : t;
-      tiles.forEach((tl) => {
-        const f = clamp((enc - tl.at) / 0.25);
-        tl.px.setAttribute('opacity', String(1 - f));
-        tl.hex.setAttribute('opacity', String(f));
+    const LIGHTS = [
+      ['phone', 'gp', 'w:gp'],
+      ['phone', 'w:tunnel'],
+      ['museum', 'w:ask', 'w:tunnel'],
+      ['vgw', 'disk', 'w:put', 'w:tunnel'],
+      ['museum', 'pg', 'w:record', 'w:ask', 'w:tunnel'],
+      ['realme', 'drive', 'gp', 'clock', 'bk:pg', 'w:dump', 'w:bk1', 'w:bk2', 'w:gp']
+    ];
+    // destinations wait for the packet: they light when it lands, not when the stage starts
+    const ARRIVE = { 3: ['vgw', 'disk'], 4: ['pg'], 5: ['realme', 'drive'] };
+    const hit = k => {
+      const n = nodes[k];
+      if (!n) return;
+      n.classList.add('is-on');
+      n.classList.remove('is-hit'); void n.getBBox(); n.classList.add('is-hit');
+    };
+    const applyLights = (s, fused, late) => {
+      const set = new Set(LIGHTS[s]);
+      if (late) late.forEach(k => set.delete(k));
+      Object.keys(FLOW).forEach(k => {
+        const on = set.has('w:' + k);
+        if (fused && fused.has(k)) setFlow(k, 0, false, false);
+        else if (on && FLOW[k].frac < 1) {
+          setFlow(k, 0, false, false);
+          void FLOW[k].el.getBoundingClientRect();
+          setFlow(k, 1, false, true);
+        } else if (!on && FLOW[k].frac > 0) setFlow(k, 0, false, true);
       });
-      encStatus.setAttribute('opacity', enc > 0.97 ? '1' : '0');
-      uploadText.textContent = i === 0 ? 'back up' : i === 1 ? 'uploading' : 'backed up';
-      you.classList.toggle('is-hot', i <= 1);
-
-      // 2: through the tunnel
-      setWire('wire-up', i > 1 ? 1 : i === 1 ? t : 0);
-      packet.setAttribute('opacity', i === 1 && t > 0 && t < 1 ? '1' : '0');
-      if (i === 1) placeOn(packet, 'wire-up', t);
-      tunnel.classList.toggle('is-hot', i === 1 && t > 0.3 && t < 0.75);
-
-      // 3 and 4: museum, Postgres, versitygw
-      itel.classList.toggle('is-hot', i >= 2);
-      const mOn = i > 2 || (i === 2 && t > 0.15);
-      const pOn = i > 2 || (i === 2 && t > 0.55);
-      const vOn = i > 3 || (i === 3 && t > 0.3);
-      svc.museum.classList.toggle('is-on', mOn);
-      svc.postgres.classList.toggle('is-on', pOn);
-      svc.versitygw.classList.toggle('is-on', vOn);
-      rowA.setAttribute('opacity', pOn ? '1' : '0');
-      rowB.setAttribute('opacity', vOn ? '1' : '0');
-      disk.setAttribute('width', String(60 + 10 * (i > 3 ? 1 : i === 3 ? t : 0)));
-
-      // 5: 03:30, the backup leaves
-      clock.textContent = i === 4 && t > 0.05 ? '03:30' : '14:02';
-      const b = i === 4 ? clamp((t - 0.15) / 0.75) : 0;
-      setWire('wire-realme', b);
-      setWire('wire-drive', b);
-      const moving = b > 0 && b < 1;
-      pkR.setAttribute('opacity', moving ? '1' : '0');
-      pkD.setAttribute('opacity', moving ? '1' : '0');
-      if (moving) { placeOn(pkR, 'wire-realme', b); placeOn(pkD, 'wire-drive', b); }
-      destR.classList.toggle('is-on', b >= 1);
-      destD.classList.toggle('is-on', b >= 1);
-      rowC.setAttribute('opacity', b >= 1 ? '1' : '0');
+      Object.entries(nodes).forEach(([k, n]) => {
+        n.classList.toggle('is-on', set.has(k));
+        n.classList.toggle('is-bk', set.has('bk:' + k));
+      });
+      Object.entries(wires).forEach(([k, w]) => w.classList.toggle('is-on', set.has('w:' + k)));
+      jumps.forEach((a, k) => { a.classList.toggle('is-on', k === s); a.classList.toggle('is-bk', k === s && s === 5); });
+      steps.forEach((st, k) => st.classList.toggle('is-on', k === s));
     };
-  })();
 
-  // ---------- scene 2: the 168-hour week ----------
-  const weekScene = (() => {
-    const root = $('#week');
-    if (!root) return null;
-    // hours since Mon 7 Dec 2026, 14:16 (+0600); the windows are from the build log
-    const cuts = [[15.32, 21.62], [76.58, 77.55]];
-    const kill = [93.57, 96.57];
-    const overlaps = (h, [a, b]) => h + 1 > a && h < b;
-    const lanes = {};
-    ['itel', 'realme'].forEach((name) => {
-      const wrap = $(`[data-lane="${name}"] .lane__bars`, root);
-      const bars = [];
-      for (let h = 0; h < 168; h++) {
-        const i = document.createElement('i');
-        let s = '';
-        if (cuts.some((w) => overlaps(h, w))) s = name === 'itel' ? 'bat' : 'thin';
-        if (name === 'realme' && overlaps(h, kill)) s = 'dead';
-        if (s) i.classList.add(s);
-        wrap.append(i);
-        bars.push(i);
+    let cur = -1, run = 0;
+    function travel(p, segs, id, label, onPart) {
+      return new Promise(res => {
+        if (label) p.querySelector('text').textContent = label;
+        const parts = segs.map(sg => {
+          if (typeof sg[0] === 'number') {
+            const [x1, y1, x2, y2] = sg;
+            return { len: Math.hypot(x2 - x1, y2 - y1), at: k => [x1 + (x2 - x1) * k, y1 + (y2 - y1) * k] };
+          }
+          const path = wires[sg[0]], rev = !!sg[1], L = path.getTotalLength();
+          return { key: sg[0], rev, len: L, at: k => { const pt = path.getPointAtLength(L * (rev ? 1 - k : k)); return [pt.x, pt.y]; } };
+        });
+        const total = parts.reduce((s, q) => s + q.len, 0);
+        const dur = clamp(total / 0.34, 700, 2100);
+        let t0, seen = -1;
+        p.style.opacity = '1';
+        const step = now => {
+          if (run !== id) { p.style.opacity = '0'; res(false); return; }
+          if (t0 === undefined) t0 = now;
+          const k = clamp((now - t0) / dur);
+          let dist = ease(k) * total, i = 0;
+          while (i < parts.length - 1 && dist > parts[i].len) { dist -= parts[i].len; i++; }
+          if (i !== seen) { seen = i; if (onPart) onPart(i); }
+          const here = clamp(dist / parts[i].len);
+          const [x, y] = parts[i].at(here);
+          parts.forEach((q, n) => { if (q.key) setFlow(q.key, n < i ? 1 : n === i ? here : 0, q.rev, false); });
+          p.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+          if (k < 1) requestAnimationFrame(step);
+          else { setTimeout(() => { if (run === id) p.style.opacity = '0'; }, 280); res(true); }
+        };
+        requestAnimationFrame(step);
+      });
+    }
+    function go(s) {
+      if (s === cur) return;
+      cur = s;
+      const id = ++run;
+      Object.values(pk).forEach(p => { p.style.opacity = '0'; });
+      const FUSED = { 2: ['ask', 'tunnel'], 3: ['tunnel', 'put'], 4: ['tunnel', 'ask', 'record'] };
+      applyLights(s, reduce ? null : new Set(FUSED[s] || []), reduce ? null : ARRIVE[s]);
+      camera(s);
+      map.classList.toggle('s-tunnel', s === 1);
+      map.classList.toggle('s-night', s === 5);
+      map.classList.toggle('s-stored', s > 3 || (s === 3 && reduce));
+      map.classList.toggle('s-recorded', s > 4 || (s === 4 && reduce));
+      if (s === 0 && !reduce) {
+        map.classList.remove('s-locked');
+        setTimeout(() => { if (run === id) map.classList.add('s-locked'); }, 650);
+      } else map.classList.add('s-locked');
+      if (reduce) return;
+      if (s === 2) travel(pk.ask, [['ask', 1], ['tunnel', 1]], id, 'URL');
+      if (s === 3) travel(pk.tile, [['tunnel'], ['put'], [188, 474, 323, 578]], id, '', i => { if (i === 2) hit('vgw'); })
+        .then(ok => { if (ok) { hit('disk'); map.classList.add('s-stored'); } });
+      if (s === 4) travel(pk.ask, [['tunnel'], ['ask'], [244, 372, 300, 401], ['record']], id, 'done')
+        .then(ok => { if (ok) { hit('pg'); map.classList.add('s-recorded'); } });
+      // the dump leaves Postgres first; only outside the itel does it split in two
+      if (s === 5) travel(pk.dump, [['dump']], id).then(ok => {
+        if (!ok) return;
+        const land = k => ok2 => { if (ok2) hit(k); };
+        travel(pk.bk1, [['bk1']], id).then(land('realme'));
+        travel(pk.bk2, [['bk2']], id).then(land('drive'));
+      });
+    }
+    const frameEl = $('[data-map-frame]');
+    const jumpNav = $('.jump');
+    const FRAMES = [[170, 150, 340], [330, 300, 520], [262, 380, 300], [305, 520, 320], [318, 420, 300], [300, 640, 560]];
+    const small = matchMedia('(max-width: 860px)');
+    function camera(s) {
+      if (!small.matches || !frameEl) { map.style.transform = ''; return; }
+      const [cx, cy, w] = FRAMES[Math.max(0, s)];
+      const W = frameEl.clientWidth, H = frameEl.clientHeight, k0 = W / 600, sc = 600 / w;
+      const vbH = H / (k0 * sc);
+      const x0 = clamp(cx - w / 2, 0, 600 - w), y0 = clamp(cy - vbH / 2, 0, Math.max(0, 760 - vbH));
+      map.style.transform = `translate3d(${(-x0 * k0 * sc).toFixed(1)}px, ${(-y0 * k0 * sc).toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
+      const a = jumps[Math.max(0, s)];
+      if (jumpNav && a) jumpNav.scrollTo({ left: a.offsetLeft - (jumpNav.clientWidth - a.offsetWidth) / 2, behavior: reduce ? 'auto' : 'smooth' });
+    }
+    if (small.addEventListener) small.addEventListener('change', () => camera(cur));
+    addEventListener('resize', () => camera(cur));
+    applyLights(0);
+    camera(0);
+    steps.forEach(st => st.classList.remove('is-on'));
+
+    const narrow = matchMedia('(max-width: 860px)').matches;
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) go(+en.target.dataset.step); }),
+        { rootMargin: narrow ? '-60% 0px -28% 0px' : '-45% 0px -45% 0px' });
+      steps.forEach(st => io.observe(st));
+    } else go(0);
+
+    jumps.forEach(a => a.addEventListener('click', e => {
+      const st = steps[+a.dataset.jump];
+      if (!st) return;
+      e.preventDefault();
+      const line = matchMedia('(max-width: 860px)').matches ? 0.58 : 0.38;
+      glide(absTop(st) - innerHeight * line, st);
+    }));
+  }
+
+  /* ---------- 4. the week ---------- */
+  const week = $('[data-week]');
+  const W = {};
+  if (week) {
+    W.events = $$('[data-at]', week);
+    W.hours = W.events.map(e => parseFloat(e.dataset.at));
+    W.hourEl = $('[data-hour]', week);
+    W.whenEl = $('[data-when]', week);
+    W.state = { itel: $('[data-state="itel"]', week), realme: $('[data-state="realme"]', week) };
+    W.traces = $$('[data-trace]', week);
+    W.lanes = $('[data-lanes]', week);
+    W.track = $('.lane__track', week);
+    W.playhead = $('[data-playhead]', week);
+    W.hb = { itel: $('[data-hb="itel"]', week), realme: $('[data-hb="realme"]', week) };
+    W.cut = false;
+    W.last = -1;
+    const X = h => h * 10;
+    const CUTS = [[15.32, 21.62], [76.58, 77.55]];
+    const DEAD = [93.57, 96.57];
+    const rect = (g, cls, h0, h1, y, hh) => svg('rect', { class: cls, x: X(h0).toFixed(1), y, width: Math.max(1.5, X(h1 - h0)).toFixed(1), height: hh }, g);
+    W.traces.forEach(s => {
+      CUTS.forEach(([a, b]) => rect(s, 't-cut', a, b, 0, 48));
+      if (s.dataset.trace === 'itel') {
+        [[0, 15.32], [21.62, 76.58], [77.55, 168]].forEach(([a, b]) => rect(s, 't-ok', a, b, 16, 16));
+        CUTS.forEach(([a, b]) => rect(s, 't-bat', a, b, 16, 16));
+      } else {
+        [[0, 15.32], [21.62, 76.58], [77.55, DEAD[0]], [DEAD[1], 168]].forEach(([a, b]) => rect(s, 't-ok', a, b, 16, 16));
+        for (let k = 0; k <= 20; k++) { const h = 15.32 + (k / 20) * 6.3 + (hash(k, 3, 4) - 0.5) * 0.12; rect(s, 't-sleep', h, h + 0.22, 16, 16); }
+        [76.7, 77.2].forEach(h => rect(s, 't-sleep', h, h + 0.22, 16, 16));
+        rect(s, 't-dead', DEAD[0], DEAD[1], 21, 6);
       }
-      lanes[name] = bars;
     });
-    const hourEl = $('[data-el="hour"]', root);
-    const dateEl = $('[data-el="date"]', root);
-    const events = $$('[data-events] li', root).map((li) => ({ li, at: parseFloat(li.dataset.at) }));
-    const START = Date.UTC(2026, 11, 7, 14, 16);
-    const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const fmt = (h) => {
-      const d = new Date(START + h * 3600e3);
-      return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} Dec, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
-    };
-    let lastFilled = -2;
+  }
+  const START = Date.UTC(2026, 11, 7, 8, 16); // 14:16 at UTC+6
+  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const inCut = h => (h >= 15.3 && h < 21.62) || (h >= 76.55 && h < 77.55);
+  function renderWeek(y) {
+    if (y + C.vh < C.weekTop || y > C.weekBottom) return;
+    const line = y + C.vh * 0.7, c = C.centers, H = W.hours;
+    let h;
+    if (line <= c[0]) h = H[0];
+    else if (line >= c[c.length - 1]) h = H[H.length - 1];
+    else {
+      let k = 0;
+      while (k < c.length - 2 && line > c[k + 1]) k++;
+      h = lerp(H[k], H[k + 1], clamp((line - c[k]) / (c[k + 1] - c[k])));
+    }
+    h = clamp(h, 0, 168);
+    if (Math.abs(h - W.last) < 0.01) return;
+    W.last = h;
+    W.hourEl.textContent = h.toFixed(1);
+    const mins = Math.round(h * 60) + (h >= 168 ? 2 : 0);
+    const dt = new Date(START + mins * 60000 + 6 * 3600000);
+    W.whenEl.textContent = `${DAYS[dt.getUTCDay()]} ${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]}, ${String(dt.getUTCHours()).padStart(2, '0')}:${String(dt.getUTCMinutes()).padStart(2, '0')}`;
+    const clip = `inset(0 ${((1 - h / 168) * 100).toFixed(2)}% 0 0)`;
+    W.traces.forEach(s => { s.style.clipPath = clip; });
+    W.playhead.style.transform = `translateX(${(C.trackLeft + C.trackW * (h / 168)).toFixed(1)}px)`;
+    let it = 'logging every minute', itc = '';
+    if (inCut(h)) { it = 'power cut, still logging on battery'; itc = 'is-bat'; }
+    if (h >= 167.95) it = 'passed: no gap over 3 minutes';
+    let rm = 'logging every minute', rmc = '';
+    if (inCut(h)) { rm = 'power cut, asleep'; rmc = 'is-bat'; }
+    if (h >= 93.54 && h < 96.57) { rm = 'killed on the charger'; rmc = 'is-dead'; }
+    if (h >= 96.57) rm = 'rebooted by hand, logging';
+    if (h >= 167.95) { rm = 'failed: killed while plugged in'; rmc = 'is-dead'; }
+    const cut = inCut(h);
+    week.classList.toggle('is-dark', cut); // the house loses power, and so does the page
+    if (cut !== W.cut) {
+      W.cut = cut;
+      if (cut && !reduce) { week.classList.remove('is-dip'); void week.offsetWidth; week.classList.add('is-dip'); }
+    }
+    W.hb.itel.className = 'hb' + (cut ? ' is-bat' : '');
+    W.hb.realme.className = 'hb' + (rmc === 'is-dead' ? ' is-dead' : cut ? ' is-sleep' : '');
+    W.state.itel.textContent = it; W.state.itel.className = 'lane__state ' + itc;
+    W.state.realme.textContent = rm; W.state.realme.className = 'lane__state ' + rmc;
+    let best = 0, bd = Infinity;
+    c.forEach((cc, k) => { const dd = Math.abs(cc - line); if (dd < bd) { bd = dd; best = k; } });
+    W.events.forEach((e, k) => e.classList.toggle('is-on', k === best));
+  }
 
-    return (p) => {
-      const H = clamp((p - 0.04) / 0.9) * 168;
-      const filled = H >= 168 ? 168 : Math.floor(H);
-      hourEl.textContent = H >= 168 ? '168' : H.toFixed(1);
-      dateEl.textContent = H >= 168 ? 'Mon 14 Dec, 14:18' : fmt(H);
-      if (filled !== lastFilled) {
-        Object.values(lanes).forEach((bars) => bars.forEach((b, k) => {
-          b.classList.toggle('on', k < filled || (k === filled && H > 0));
-          b.classList.toggle('now', k === filled && H > 0 && H < 168);
-        }));
-        lastFilled = filled;
+  /* ---------- 5. battles: tabs with a one-shot before/after ---------- */
+  const tabs = $$('.case-tab');
+  if (tabs.length) {
+    const panels = tabs.map(t => d.getElementById(t.getAttribute('aria-controls')));
+    const row = (viz, key, build, cls = '') => {
+      const r = d.createElement('div');
+      r.className = 'viz__row';
+      r.innerHTML = `<span class="viz__k">${key}</span><div class="viz__track ${cls}"><div class="viz__reveal"></div></div>`;
+      build($('.viz__reveal', r));
+      viz.appendChild(r);
+    };
+    const cap = (viz, text) => {
+      const p = d.createElement('p');
+      p.className = 'viz__cap';
+      p.textContent = text;
+      viz.appendChild(p);
+    };
+    const ranges = s => (s || '').split(',').filter(Boolean).map(r => r.split('-').map(Number));
+    $$('.viz').forEach(viz => {
+      const kind = viz.dataset.viz;
+      if (kind === 'trace') {
+        cap(viz, viz.dataset.gapNote);
+        const draw = segs => host => {
+          const s = svg('svg', { viewBox: '0 0 100 44', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, host);
+          svg('rect', { class: 'v-bad', x: 0, y: 21, width: 100, height: 2 }, s);
+          segs.forEach(([a, b]) => svg('rect', { class: 'v-ok', x: a, y: 10, width: b - a, height: 24 }, s));
+        };
+        row(viz, 'before', draw(ranges(viz.dataset.before)));
+        row(viz, 'after', draw(ranges(viz.dataset.after)));
+      } else if (kind === 'dots') {
+        const n = +viz.dataset.count, cols = n > 30 ? 26 : 30, rows = Math.ceil(n / cols);
+        cap(viz, `${viz.dataset.gapNote}: HTTP ${viz.dataset.code}`);
+        const draw = cls => host => {
+          const s = svg('svg', { viewBox: `0 0 ${cols * 10} ${rows * 10}`, preserveAspectRatio: 'xMinYMin meet', 'aria-hidden': 'true' }, host);
+          for (let k = 0; k < n; k++) svg('rect', { class: cls, x: (k % cols) * 10, y: Math.floor(k / cols) * 10, width: 7, height: 7, rx: 1.5 }, s);
+        };
+        row(viz, 'before', draw('v-bad'), 'viz__track--dots');
+        row(viz, 'after', draw('v-ok'), 'viz__track--dots');
+      } else if (kind === 'seats') {
+        cap(viz, 'each square is one connection slot');
+        const draw = before => host => {
+          const s = svg('svg', { viewBox: '0 0 340 10', preserveAspectRatio: 'xMinYMin meet', 'aria-hidden': 'true' }, host);
+          const seat = (k, cls) => svg('rect', { class: cls, x: k * 10, y: 0, width: 7, height: 7, rx: 1.5 }, s);
+          if (before) {
+            for (let k = 0; k < 20; k++) seat(k, k < 17 ? 'v-ok' : 'v-res');
+            seat(21, 'v-bad');
+          } else {
+            for (let k = 0; k < 30; k++) seat(k, k < 9 ? 'v-ok' : k === 9 ? 'v-me' : 'v-dim');
+          }
+        };
+        row(viz, '20 slots', draw(true), 'viz__track--dots');
+        row(viz, '30 slots', draw(false), 'viz__track--dots');
+        const lg = d.createElement('p');
+        lg.className = 'viz__legend';
+        lg.innerHTML = '<span><i class="sw sw--ok"></i>museum</span><span><i class="sw sw--res"></i>kept for superusers</span><span><i class="sw sw--bad"></i>me, refused</span><span><i class="sw sw--me"></i>me, let in</span>';
+        viz.appendChild(lg);
       }
-      let now = -1;
-      events.forEach((e, k) => { if (H >= e.at - 0.01) now = k; });
-      events.forEach((e, k) => {
-        e.li.classList.toggle('is-past', k < now);
-        e.li.classList.toggle('is-now', k === now);
-      });
+    });
+    const play = v => {
+      if (!v || reduce) return;
+      v.classList.remove('is-playing');
+      void v.offsetWidth;
+      v.classList.add('is-playing');
     };
-  })();
+    const select = (i, focus) => {
+      tabs.forEach((t, k) => {
+        const on = k === i;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        panels[k].hidden = !on;
+      });
+      if (focus) tabs[i].focus();
+      play($('.viz', panels[i]));
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(i));
+      t.addEventListener('keydown', e => {
+        const n = tabs.length;
+        let j = null;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') j = (i + 1) % n;
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') j = (i - 1 + n) % n;
+        else if (e.key === 'Home') j = 0;
+        else if (e.key === 'End') j = n - 1;
+        if (j !== null) { e.preventDefault(); select(j, true); }
+      });
+    });
+    once([$('[data-battles]')], () => play($('.viz', panels[0])), 0.25);
+  }
 
-  // ---------- scroll loop: pinned scenes and the journey cable ----------
-  const scenes = [
-    { el: $('#photo'), render: photoScene },
-    { el: $('#week'), render: weekScene },
-  ].filter((s) => s.el && s.render).map((s) => ({ ...s, bar: $('.scrolly__progress span', s.el) }));
-  const journey = $('[data-journey]');
-  const entries = journey ? $$('.entry', journey) : [];
+  /* ---------- 6. the pool: today versus the plan ---------- */
+  const board = $('[data-pool-board]');
+  if (board) {
+    const opts = $$('[data-pool-set]'), texts = $$('[data-pool-text]');
+    opts.forEach(b => b.addEventListener('click', () => {
+      const s = b.dataset.poolSet;
+      board.dataset.state = s;
+      opts.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+      texts.forEach(p => { p.hidden = p.dataset.poolText !== s; });
+    }));
+  }
 
+  /* ---------- close: the camera pulls back from the photo until it is one tile in 2,208 ---------- */
+  const field = $('[data-field]');
+  const CL = { last: -1, lastE: -1 };
+  if (field) {
+    const fx = field.getContext('2d'), COLS = 69, ROWS = 32, CELL = 20, GAP = 3, LIT = 15 * 69 + 44;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const lit = r * COLS + c === LIT;
+      const v = 17 + Math.floor(hash(c, r + 200, 11) * 30);
+      fx.fillStyle = lit ? '#6cd3ff' : `rgb(${v},${v + 2},${v + 4})`;
+      fx.fillRect(c * CELL, r * CELL, CELL - GAP, CELL - GAP);
+    }
+    CL.close = $('[data-close]');
+    CL.pin = $('[data-close-pin]');
+    CL.zoom = $('[data-close-zoom]');
+    CL.photo = $('[data-close-photo]');
+    CL.pctx = CL.photo.getContext('2d');
+    // the same dusk sea from the top of the page, cropped square to sit in a tile
+    CL.sq = d.createElement('canvas');
+    CL.sq.width = CL.sq.height = 540;
+    CL.sq.getContext('2d').drawImage(PHOTO, 0, 45, 270, 270, 0, 0, 540, 540);
+    CL.tile = { x: (LIT % COLS) * CELL, y: Math.floor(LIT / COLS) * CELL, s: CELL - GAP, W: COLS * CELL };
+  }
+  function measureClose() {
+    C.closeTop = absTop(CL.pin);
+    C.closeH = CL.pin.offsetHeight;
+    CL.zoom.style.transform = 'none'; // measure the box at rest, not mid-zoom
+    const z = CL.zoom.getBoundingClientRect(), stage = CL.zoom.closest('.close__stage').getBoundingClientRect();
+    const k = z.width / CL.tile.W; // canvas px -> css px
+    CL.k = k;
+    CL.td = CL.tile.s * k; // the lit tile's size on screen
+    CL.ox = (CL.tile.x + CL.tile.s / 2) * k; // its centre inside the zoom box
+    CL.oy = (CL.tile.y + CL.tile.s / 2) * k;
+    CL.dx = stage.width / 2 - (z.left - stage.left + CL.ox);
+    CL.dy = stage.height * 0.46 - (z.top - stage.top + CL.oy);
+    CL.zmax = Math.min(stage.height * 0.6, stage.width * 0.74) / CL.td;
+    const bleed = 0.8; // canvas px of overlap, so the lit tile never peeks out at full zoom
+    CL.photo.style.transform = `translate(${(CL.tile.x - bleed) * k}px, ${(CL.tile.y - bleed) * k}px) scale(${(CL.tile.s + bleed * 2) * k / 540})`;
+    CL.zoom.style.transformOrigin = `${CL.ox}px ${CL.oy}px`;
+    CL.last = -1;
+  }
+  function renderClose(y) {
+    if (y + C.vh < C.closeTop || y > C.closeTop + C.closeH) return;
+    const q = reduce ? 1 : clamp((y - C.closeTop) / Math.max(1, C.closeH - C.vh));
+    if (Math.abs(q - CL.last) < 0.0005) return;
+    CL.last = q;
+    const z = clamp((q - 0.06) / 0.78), m = ease(z);
+    const Z = Math.exp(Math.log(CL.zmax) * (1 - m)); // zoom in log space, so the pull-back feels even
+    CL.zoom.style.transform = `translate(${(CL.dx * (1 - m)).toFixed(1)}px, ${(CL.dy * (1 - m)).toFixed(1)}px) scale(${Z.toFixed(4)})`;
+    const e = Math.round(clamp((q - 0.12) / 0.42) * 48) / 48; // the photo locks itself as it shrinks
+    if (e !== CL.lastE) { drawCipher(CL.pctx, CL.sq, e); CL.lastE = e; }
+    CL.photo.style.opacity = 1 - clamp((q - 0.52) / 0.14); // and becomes the lit tile underneath
+    CL.close.classList.toggle('is-out', q > 0.82);
+  }
+
+  /* ---------- the signal rail: one thin line from chapter 01 to 06, bronze while the backup runs ---------- */
+  const rail = $('[data-rail]');
+  const R = { chapters: $$('main > .ch').filter(c => $('.ch__id', c)), on: false, bk: false };
+  if (rail) {
+    R.fill = $('.rail__fill', rail);
+    R.ticks = R.chapters.map(() => { const b = d.createElement('b'); rail.appendChild(b); return b; });
+  }
+  function measureRail() {
+    if (!rail || !R.chapters.length) return;
+    const last = R.chapters[R.chapters.length - 1];
+    C.railA = absTop(R.chapters[0]);
+    C.railB = absTop(last) + last.offsetHeight;
+    C.jTop = absTop($('#journey'));
+    C.jBot = C.jTop + $('#journey').offsetHeight;
+    R.ticks.forEach((b, k) => { b.style.top = `${(((absTop(R.chapters[k]) - C.railA) / (C.railB - C.railA)) * 100).toFixed(2)}%`; });
+  }
+  function renderRail(y) {
+    if (!rail) return;
+    const mid = y + C.vh * 0.5;
+    const on = mid > C.railA && mid < C.railB;
+    if (on !== R.on) { R.on = on; rail.classList.toggle('is-on', on); }
+    const p = clamp((mid - C.railA) / (C.railB - C.railA));
+    R.fill.style.transform = `scaleY(${p.toFixed(4)})`;
+    const bk = mid > C.jTop && mid < C.jBot && map && map.classList.contains('s-night');
+    if (bk !== R.bk) { R.bk = bk; rail.classList.toggle('is-bk', bk); }
+    R.ticks.forEach((b, k) => b.classList.toggle('is-past', mid >= absTopCache(k)));
+  }
+  const tickTops = [];
+  const absTopCache = k => tickTops[k];
+
+  /* ---------- layout cache and the scroll loop ---------- */
+  const C = { vh: innerHeight, insideTop: 0, closeTop: 0, closeH: 1, dw: 200, openTop: 0, openH: 1, solidAt: 40, weekTop: 0, weekBottom: 0, centers: [], trackLeft: 0, trackW: 1 };
+  function measure() {
+    C.vh = innerHeight;
+    if (open) {
+      C.openTop = absTop(open);
+      C.openH = open.offsetHeight;
+      C.dw = O.itel.offsetWidth;
+      C.solidAt = C.openTop + C.openH - C.vh - 8;
+    }
+    if (field) measureClose();
+    if (stackSvg) { C.insideTop = absTop($('#inside')); ST.k = -1; }
+    measureRail();
+    R.chapters.forEach((c, k) => { tickTops[k] = absTop(c); });
+    if (week) {
+      C.weekTop = absTop(week);
+      C.weekBottom = C.weekTop + week.offsetHeight;
+      C.centers = W.events.map(e => absTop(e) + e.offsetHeight / 2);
+      const tr = W.track.getBoundingClientRect(), lr = W.lanes.getBoundingClientRect();
+      C.trackLeft = tr.left - lr.left;
+      C.trackW = tr.width;
+      // each lane's heartbeat sits on its own trace, riding the playhead
+      const ph = W.playhead.offsetTop;
+      $$('.lane__track', week).forEach((t, k) => {
+        const dot = k ? W.hb.realme : W.hb.itel;
+        dot.style.top = `${t.offsetTop + t.offsetHeight / 2 - ph}px`;
+      });
+      W.last = -1;
+    }
+  }
   let ticking = false;
-  const update = () => {
+  function frame() {
     ticking = false;
-    const vh = window.innerHeight;
-    scenes.forEach((s) => {
-      const r = s.el.getBoundingClientRect();
-      if (r.bottom < -vh || r.top > vh * 2) return;
-      const span = r.height - vh;
-      const p = span > 0 ? clamp(-r.top / span) : 0;
-      s.render(p);
-      if (s.bar) s.bar.style.setProperty('--p', p.toFixed(4));
-    });
-    if (journey) {
-      const r = journey.getBoundingClientRect();
-      const mid = vh * 0.55;
-      journey.style.setProperty('--fill', clamp((mid - r.top) / r.height).toFixed(4));
-      entries.forEach((en) => en.classList.toggle('is-lit', en.getBoundingClientRect().top < mid));
-    }
-  };
-  const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
-  // draw every scene at its start state before the first scroll
-  scenes.forEach((s) => s.render(0));
-  update();
+    const y = scrollY;
+    if (open && y < C.openTop + C.openH) renderOpen(openP());
+    if (stackSvg) renderStack(y);
+    if (field) renderClose(y);
+    if (week) renderWeek(y);
+    renderRail(y);
+    if (bar) bar.classList.toggle('is-solid', y > C.solidAt);
+  }
+  const request = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
+  addEventListener('scroll', request, { passive: true });
+  let rz;
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { measure(); request(); }, 120); });
+  addEventListener('load', () => { measure(); request(); });
+  if (d.fonts && d.fonts.ready) d.fonts.ready.then(() => { measure(); request(); });
+  if (mqReduce.addEventListener) mqReduce.addEventListener('change', e => { reduce = e.matches; request(); });
+  measure();
+  frame();
+  coldOpen();
 })();
