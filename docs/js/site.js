@@ -115,7 +115,7 @@
   const bar = $('[data-bar]'), menu = $('[data-menu]');
   const setMenu = open => {
     menu.setAttribute('aria-expanded', String(open));
-    menu.textContent = open ? 'Close' : 'Menu';
+    menu.textContent = open ? 'Close' : 'Chapters';
     bar.classList.toggle('is-open', open);
   };
   if (menu) {
@@ -124,6 +124,54 @@
     d.addEventListener('keydown', e => {
       if (e.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') { setMenu(false); menu.focus(); }
     });
+    d.addEventListener('click', e => {
+      if (menu.getAttribute('aria-expanded') === 'true' && !bar.contains(e.target)) setMenu(false);
+    });
+  }
+
+  // where am I: the chapter under the reading line drives the readout, the index highlight and a thin progress line
+  const NAV = $$('[data-nav]').map(a => ({ a, el: d.getElementById(a.getAttribute('href').slice(1)), n: ($('.bar__n', a) || {}).textContent || '' })).filter(x => x.el);
+  NAV.forEach(x => { x.t = x.a.textContent.replace(x.n, '').trim(); });
+  const NAV_OF = NAV.filter(x => x.n).length;
+  const nowN = $('[data-now-n]'), nowT = $('[data-now-t]'), prog = $('.bar__prog');
+  let here = -2;
+  const barIn = $('.bar__in'), navInd = d.createElement('i');
+  navInd.className = 'bar__ind'; navInd.setAttribute('aria-hidden', 'true');
+  if (barIn) barIn.appendChild(navInd);
+  function placeInd(instant) {
+    const cur = NAV[here];
+    const r = cur && cur.a.getBoundingClientRect();
+    if (!r || !r.width || innerWidth < 1121) { navInd.classList.remove('is-on'); return; }
+    const b = barIn.getBoundingClientRect();
+    const x = r.left - b.left + 12, y = r.bottom - b.top - 6, w = Math.max(1, r.width - 24);
+    if (instant || !navInd.classList.contains('is-on')) {
+      // first appearance grows out of the link itself rather than flying in from the edge
+      navInd.style.transition = 'none';
+      navInd.style.transform = `translate3d(${x}px, ${y}px, 0) scaleX(${instant ? w : 0})`;
+      void navInd.offsetWidth;
+      navInd.style.transition = '';
+    }
+    navInd.style.transform = `translate3d(${x}px, ${y}px, 0) scaleX(${w})`;
+    navInd.classList.add('is-on');
+  }
+  function measureNav() {
+    NAV.forEach(x => { x.top = absTop(x.el); });
+    C.docH = d.documentElement.scrollHeight;
+    if (here >= 0) placeInd(true);
+  }
+  function renderNav(y) {
+    if (!NAV.length) return;
+    const line = y + C.vh * 0.35;
+    let k = -1;
+    for (let i = 0; i < NAV.length; i++) if (line >= NAV[i].top) k = i;
+    if (k !== here) {
+      here = k;
+      NAV.forEach((x, i) => { if (i === k) x.a.setAttribute('aria-current', 'location'); else x.a.removeAttribute('aria-current'); });
+      bar.classList.toggle('has-ch', k >= 0);
+      if (k >= 0) { nowN.textContent = NAV[k].n ? `${NAV[k].n} / ${String(NAV_OF).padStart(2, '0')}` : ''; nowT.textContent = NAV[k].t; }
+      placeInd(false);
+    }
+    if (prog) prog.style.transform = `scaleX(${clamp((y + C.vh - NAV[0].top) / (C.docH - NAV[0].top)).toFixed(4)})`;
   }
 
   const once = (nodes, fn, threshold = 0.3) => {
@@ -133,6 +181,99 @@
     }), { threshold });
     nodes.forEach(n => io.observe(n));
   };
+
+  /* ---------- decrypt: a short label resolves out of ciphertext, left to right, once ---------- */
+  const GLYPHS = '#%&*+=<>/\\|01ABCDEFXZ';
+  function decrypt(el, delay = 0, dur = 640) {
+    if (!el || reduce || el.dataset.scr) return;
+    el.dataset.scr = '1';
+    const walk = d.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walk.nextNode()) if (walk.currentNode.nodeValue.trim()) texts.push(walk.currentNode);
+    const parts = texts.map(tn => {
+      const real = tn.nodeValue;
+      const wrap = d.createElement('span'), r = d.createElement('span'), fx = d.createElement('span');
+      wrap.className = 'scr is-scr'; r.className = 'scr__real'; fx.className = 'scr__fx';
+      fx.setAttribute('aria-hidden', 'true');
+      r.textContent = real; wrap.append(r, fx); tn.replaceWith(wrap);
+      return { wrap, fx, real };
+    });
+    const total = parts.reduce((a, q) => a + q.real.length, 0) || 1;
+    let t0, last = -1;
+    const tick = now => {
+      if (t0 === undefined) t0 = now + delay;
+      const k = clamp((now - t0) / dur);
+      const frame = Math.floor(now / 50);
+      if (frame !== last || k >= 1) {
+        last = frame;
+        let at = 0;
+        parts.forEach(q => {
+          const n = q.real.length;
+          const done = clamp(Math.round((k * 1.15 * total - at)), 0, n);
+          let tail = '';
+          for (let i = done; i < n; i++) tail += q.real[i] === ' ' ? ' ' : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+          q.fx.textContent = q.real.slice(0, done);
+          if (tail) { const i = d.createElement('i'); i.textContent = tail; q.fx.appendChild(i); }
+          at += n;
+        });
+      }
+      if (k < 1) requestAnimationFrame(tick);
+      else parts.forEach(q => { q.wrap.classList.remove('is-scr'); q.fx.textContent = ''; });
+    };
+    requestAnimationFrame(tick);
+  }
+
+  const setLabel = (b, text) => { const t = $$('.btn__t > span', b); if (t.length) t.forEach(x => { x.textContent = text; }); else b.textContent = text; };
+  /* buttons: the label is doubled so it can roll; the fill starts where the pointer came in and drains where it left */
+  $$('.btn').forEach(b => {
+    if (b.querySelector('.btn__t')) return;
+    const label = b.textContent.trim();
+    const t = d.createElement('span'), a = d.createElement('span'), c = d.createElement('span');
+    t.className = 'btn__t'; a.textContent = label; c.textContent = label; c.setAttribute('aria-hidden', 'true');
+    t.append(a, c); b.textContent = ''; b.appendChild(t);
+  });
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    const at = (b, e) => {
+      const r = b.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      b.style.setProperty('--fx', `${x.toFixed(0)}px`);
+      b.style.setProperty('--fy', `${y.toFixed(0)}px`);
+      // reach the farthest corner, so the fill always covers the whole face
+      b.style.setProperty('--fr', `${Math.ceil(Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))) + 2}px`);
+    };
+    d.addEventListener('pointerover', e => {
+      const b = e.target.closest && e.target.closest('.btn');
+      if (!b || b.contains(e.relatedTarget)) return;
+      b.classList.add('no-tr'); at(b, e); void b.offsetWidth; b.classList.toggle('no-tr', false);
+      b.classList.add('is-hot');
+    });
+    d.addEventListener('pointerout', e => {
+      const b = e.target.closest && e.target.closest('.btn');
+      if (!b || b.contains(e.relatedTarget)) return;
+      at(b, e); b.classList.remove('is-hot');
+    });
+  }
+
+  /* small reveals: each block plays its own entrance once, when it reaches the screen */
+  once($$('.ch__body, .next__truth'), n => n.classList.add('is-in'), 0.15);
+  once($$('.rules'), n => { n.classList.add('is-in'); $$('.rules__k', n).forEach((k, i) => decrypt(k, 120 + i * 110, 520)); }, 0.35);
+  once($$('.roadmap, .compat, .need, .path, .where'), n => n.classList.add('is-in'), 0.25);
+
+  /* what you'll need: a checklist that counts toward phase 0. Nothing is stored; it resets when you leave */
+  const meter = $('[data-need-meter]');
+  if (meter) {
+    const boxes = $$('.need__box'), segs = $$('.need__bar i', meter), count = $('[data-need-count]', meter);
+    const PHASE0 = 'https://github.com/Jahin-Tazwar/drawercloud/tree/main/node/phase0';
+    const update = () => {
+      const n = boxes.filter(b => b.checked).length, all = n === boxes.length;
+      segs.forEach((s, i) => s.classList.toggle('is-on', i < n));
+      meter.classList.toggle('is-done', all);
+      count.innerHTML = all ? `${n} of ${n}. You have everything: start with <a href="${PHASE0}">phase 0</a>.` : `${n} of ${boxes.length} ready`;
+    };
+    boxes.forEach(b => b.addEventListener('change', update));
+    addEventListener('pageshow', update); // a restored page can come back with boxes still ticked
+    meter.hidden = false;
+    update();
+  }
 
   /* ---------- glide: in-page links travel to their chapter instead of cutting to it ---------- */
   let glideRun = 0;
@@ -187,7 +328,11 @@
     const prev = t.previousElementSibling;
     titleOf.set(prev && prev.classList.contains('ch__id') ? prev : t.parentElement, t);
   });
-  once([...titleOf.keys()], box => titleOf.get(box).classList.add('is-in'), 0.12);
+  once([...titleOf.keys()], box => {
+    titleOf.get(box).classList.add('is-in');
+    const id = box.classList.contains('ch__id') ? box : $('.ch__id', box);
+    if (id) { id.classList.add('is-in'); decrypt(id, 260, 700); }
+  }, 0.12);
 
   /* ---------- 0. opening: a cold open, then the scroll takes over ---------- */
   const open = $('[data-open]');
@@ -806,6 +951,24 @@
       void v.offsetWidth;
       v.classList.add('is-playing');
     };
+    const tabList = $('[data-tabs]'), ind = d.createElement('i');
+    ind.className = 'cases__ind'; ind.setAttribute('aria-hidden', 'true');
+    tabList.appendChild(ind); tabList.classList.add('has-ind');
+    let cur = 0;
+    const spot = i => `translate(${tabs[i].offsetLeft}px, ${tabs[i].offsetTop + tabs[i].offsetHeight / 2}px) scale(1.2)`;
+    const moveInd = (i, instant) => {
+      const from = getComputedStyle(ind).transform, to = spot(i);
+      ind.getAnimations().forEach(a => a.cancel());
+      ind.style.transform = to;
+      if (instant || reduce || from === 'none') return;
+      // it drops to the new problem, stretching on the way like a bead of light
+      const a = tabs[cur], b = tabs[i];
+      const mid = `translate(${(a.offsetLeft + b.offsetLeft) / 2}px, ${(a.offsetTop + a.offsetHeight / 2 + b.offsetTop + b.offsetHeight / 2) / 2}px) scale(0.75, 3.2)`;
+      ind.animate([{ transform: from }, { transform: mid, offset: 0.5 }, { transform: to }], { duration: 480, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' });
+    };
+    const enter = p => { p.classList.remove('is-in'); void p.offsetWidth; p.classList.add('is-in'); };
+    moveInd(0, true);
+    addEventListener('resize', () => moveInd(cur, true));
     const select = (i, focus) => {
       tabs.forEach((t, k) => {
         const on = k === i;
@@ -814,6 +977,8 @@
         panels[k].hidden = !on;
       });
       if (focus) tabs[i].focus();
+      if (i !== cur) { moveInd(i); enter(panels[i]); }
+      cur = i;
       play($('.viz', panels[i]));
     };
     tabs.forEach((t, i) => {
@@ -828,19 +993,122 @@
         if (j !== null) { e.preventDefault(); select(j, true); }
       });
     });
-    once([$('[data-battles]')], () => play($('.viz', panels[0])), 0.25);
+    once([$('[data-battles]')], () => { play($('.viz', panels[cur])); enter(panels[cur]); moveInd(cur, true); }, 0.25);
   }
 
-  /* ---------- 6. the pool: today versus the plan ---------- */
-  const board = $('[data-pool-board]');
-  if (board) {
-    const opts = $$('[data-pool-set]'), texts = $$('[data-pool-text]');
+  /* ---------- 6. the pool: today versus the plan, and the proposed placement rule run in the browser ---------- */
+  const poolEl = $('[data-pool]');
+  if (poolEl) {
+    const opts = $$('[data-pool-set]', poolEl), views = $$('[data-pool-view]', poolEl), texts = $$('[data-pool-text]', poolEl);
+    const sw = $('.pool__switch', poolEl), hi = d.createElement('div');
+    hi.className = 'pool__hi'; hi.setAttribute('aria-hidden', 'true');
+    opts.forEach(o => { const t = d.createElement('span'); t.textContent = o.textContent; hi.appendChild(t); });
+    sw.appendChild(hi); sw.classList.add('has-hi');
+    const placeHi = instant => {
+      const b = opts.find(o => o.getAttribute('aria-pressed') === 'true');
+      const L = b.offsetLeft - 4, R = sw.clientWidth - 8 - (L + b.offsetWidth);
+      if (instant) hi.style.transition = 'none';
+      hi.style.clipPath = `inset(0 ${R}px 0 ${L}px round 999px)`;
+      if (instant) { void hi.offsetWidth; hi.style.transition = ''; }
+    };
+    placeHi(true);
+    addEventListener('resize', () => placeHi(true));
     opts.forEach(b => b.addEventListener('click', () => {
       const s = b.dataset.poolSet;
-      board.dataset.state = s;
       opts.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+      placeHi(false);
+      if (s === 'today') { const w = $('.where', poolEl); w.classList.remove('is-in'); void w.offsetWidth; w.classList.add('is-in'); }
+      if (s === 'plan' && !reduce) requestAnimationFrame(() => {
+        // the bars fill from empty each time the plan opens, so the split reads as a measurement
+        nodes.forEach(n => { const i = $('.pn__fill', n.el); i.style.transition = 'none'; i.style.transform = 'translateY(100%)'; });
+        void list.offsetWidth;
+        nodes.forEach(n => { $('.pn__fill', n.el).style.transition = ''; sizeBar(n); });
+      });
+      views.forEach(v => {
+        const on = v.dataset.poolView === s;
+        if (on && v.hidden) { v.hidden = false; v.classList.remove('is-in'); void v.offsetWidth; v.classList.add('is-in'); }
+        else if (!on) v.hidden = true;
+      });
       texts.forEach(p => { p.hidden = p.dataset.poolText !== s; });
     }));
+
+    // design doc §5.3: under 1 MiB stays on the gateway; otherwise random, weighted by usable space
+    const list = $('[data-node-list]', poolEl), wrap = $('[data-nodes]', poolEl);
+    const addBtn = $('[data-pool-add]', poolEl), sendBtn = $('[data-pool-send]', poolEl), log = $('[data-pool-log]', poolEl);
+    const FULL = 32; // GB at a full phone
+    const TILES = 40; // squares a screen shows before it stops adding more
+    const EXAMPLES = [{ name: 'old phone', gb: 12 }, { name: 'another', gb: 8 }];
+    const nodes = $$('.pn', list).map((el, k) => ({ el, gb: +el.dataset.gb, name: $('.pn__name', el).firstChild.textContent.trim(), n: 0, gateway: k === 0 }));
+    let added = 0, sent = 0;
+    const say = html => { log.innerHTML = html; log.classList.remove('is-new'); void log.offsetWidth; log.classList.add('is-new'); };
+    const sizeBar = node => { $('.pn__fill', node.el).style.transform = `translateY(${((1 - node.gb / FULL) * 100).toFixed(1)}%)`; };
+    const chances = () => {
+      const total = nodes.reduce((a, n) => a + n.gb, 0);
+      nodes.forEach(n => { n.p = n.gb / total; $('[data-p]', n.el).textContent = `${Math.round(n.p * 100)}%`; });
+    };
+    const tally = n => { $('[data-count]', n.el).textContent = n.n ? `${n.n} photo${n.n > 1 ? 's' : ''}` : (n.gateway ? 'gateway' : n.example ? 'example' : '\u00a0'); };
+    nodes.forEach(sizeBar);
+    chances();
+
+    addBtn.addEventListener('click', () => {
+      if (added === EXAMPLES.length) {
+        nodes.splice(2).forEach(n => n.el.remove());
+        added = 0;
+        setLabel(addBtn, 'Add an old phone');
+        chances();
+        say('Back to the two phones I actually have.');
+        return;
+      }
+      const eg = EXAMPLES[added++];
+      const el = d.createElement('li');
+      el.className = 'pn pn--eg' + (reduce ? '' : ' is-new');
+      el.innerHTML = `<span class="pn__ph" aria-hidden="true"><span class="pn__scr"><i class="pn__fill"></i><span class="pn__tiles"></span></span></span><span class="pn__name">${eg.name}<small data-count>example</small></span><span class="pn__gb">${eg.gb} GB</span><span class="pn__p" data-p></span>`;
+      list.appendChild(el);
+      const node = { el, gb: eg.gb, name: eg.name, n: 0, example: true };
+      nodes.push(node);
+      requestAnimationFrame(() => requestAnimationFrame(() => sizeBar(node)));
+      chances();
+      say(`An example phone with <b>${eg.gb} GB</b> joins. The itel's chance drops to ${Math.round(nodes[0].p * 100)}%; nothing already stored moves.`);
+      if (added === EXAMPLES.length) setLabel(addBtn, 'Remove the examples');
+    });
+
+    const flash = (node, cls) => { node.el.classList.remove('is-hit', 'is-thumb'); void node.el.offsetWidth; node.el.classList.add('is-hit'); if (cls) node.el.classList.add(cls); };
+    // a photo leaves the Send button, rises over the phone it was given and drops onto its screen
+    const fly = (node, small, delay) => {
+      const tiles = $('.pn__tiles', node.el);
+      let tile = null;
+      if (!small && tiles.children.length < TILES) { tile = d.createElement('b'); tiles.appendChild(tile); }
+      const land = () => { if (tile) tile.className = 'is-in'; flash(node, small && 'is-thumb'); };
+      if (reduce || !wrap.animate) { if (tile) tile.className = ''; flash(node, small && 'is-thumb'); return; }
+      if (tile) tile.className = 'is-wait';
+      const box = wrap.getBoundingClientRect(), btn = sendBtn.getBoundingClientRect(), scr = $('.pn__scr', node.el).getBoundingClientRect();
+      const sz = small ? 5 : 7;
+      const x0 = btn.left + btn.width / 2 - box.left - sz / 2, y0 = btn.top - box.top;
+      const t = tile ? tile.getBoundingClientRect() : { left: scr.left + scr.width / 2 - sz / 2, top: scr.top + scr.height * 0.16 };
+      const x1 = t.left - box.left, y1 = t.top - box.top, yTop = scr.top - box.top - 34;
+      const p = d.createElement('i');
+      p.className = 'pkt' + (small ? ' pkt--thumb' : '');
+      wrap.appendChild(p);
+      const a = p.animate([
+        { transform: `translate(${x0}px, ${y0}px)`, opacity: 0, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+        { transform: `translate(${x0}px, ${y0 - 14}px)`, opacity: 1, offset: 0.14, easing: 'cubic-bezier(0.45, 0, 0.55, 1)' },
+        { transform: `translate(${x1}px, ${yTop}px)`, opacity: 1, offset: 0.62, easing: 'cubic-bezier(0.55, 0, 0.75, 0.2)' },
+        { transform: `translate(${x1}px, ${y1}px)`, opacity: 1 }
+      ], { duration: 900, delay, fill: 'backwards' });
+      a.onfinish = () => { p.remove(); land(); };
+    };
+
+    sendBtn.addEventListener('click', () => {
+      sent++;
+      const mb = (2 + Math.random() * 4).toFixed(1);
+      let r = Math.random(), pick = nodes[nodes.length - 1];
+      for (const n of nodes) { if ((r -= n.p) < 0) { pick = n; break; } }
+      pick.n++;
+      fly(nodes[0], true, 0);
+      fly(pick, false, 90);
+      setTimeout(() => nodes.forEach(tally), reduce ? 0 : 1000);
+      say(`Photo ${sent}, ${mb} MB: <b>${pick.name}</b>, a ${Math.round(pick.p * 100)}% chance. Its thumbnail stays on the itel.`);
+    });
   }
 
   /* ---------- close: the camera pulls back from the photo until it is one tile in 2,208 ---------- */
@@ -899,7 +1167,7 @@
 
   /* ---------- the signal rail: one thin line from chapter 01 to 06, bronze while the backup runs ---------- */
   const rail = $('[data-rail]');
-  const R = { chapters: $$('main > .ch').filter(c => $('.ch__id', c)), on: false, bk: false };
+  const R = { chapters: $$('main > .ch').filter(c => $('.ch__id span', c)), on: false, bk: false };
   if (rail) {
     R.fill = $('.rail__fill', rail);
     R.ticks = R.chapters.map(() => { const b = d.createElement('b'); rail.appendChild(b); return b; });
@@ -940,6 +1208,7 @@
     if (field) measureClose();
     if (stackSvg) { C.insideTop = absTop($('#inside')); ST.k = -1; }
     measureRail();
+    measureNav();
     R.chapters.forEach((c, k) => { tickTops[k] = absTop(c); });
     if (week) {
       C.weekTop = absTop(week);
@@ -966,12 +1235,15 @@
     if (field) renderClose(y);
     if (week) renderWeek(y);
     renderRail(y);
+    renderNav(y);
     if (bar) bar.classList.toggle('is-solid', y > C.solidAt);
   }
   const request = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
   addEventListener('scroll', request, { passive: true });
   let rz;
   addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { measure(); request(); }, 120); });
+  // opened details and added pool rows move everything below them: re-measure when the page changes height
+  if ('ResizeObserver' in window) new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { measure(); request(); }, 150); }).observe($('main'));
   addEventListener('load', () => { measure(); request(); });
   if (d.fonts && d.fonts.ready) d.fonts.ready.then(() => { measure(); request(); });
   if (mqReduce.addEventListener) mqReduce.addEventListener('change', e => { reduce = e.matches; request(); });
