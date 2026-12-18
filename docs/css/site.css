@@ -471,6 +471,15 @@ html:not(.js) .open__beats, html:not(.js) .open__signal { display: none; }
 .rm--wait .rm__s { color: var(--metal); box-shadow: inset 0 0 0 1px var(--metal); }
 .rm--later .rm__s { color: var(--text-3); box-shadow: inset 0 0 0 1px var(--line-2); border: 0; outline: 1px dashed var(--text-3); outline-offset: -1px; box-shadow: none; }
 
+/* wide screens: the title runs across, then the plan and the pool sit side by side from the same line */
+@media (min-width: 1081px) {
+  .next__grid { align-items: start; row-gap: 0; }
+  .next__text { display: contents; }
+  .next__text > * { grid-column: 1; }
+  .next .ch__id, .next .ch__title { grid-column: 1 / -1; }
+  .next .ch__title { max-width: 19ch; }
+  .next .pool { grid-column: 2; grid-row: 3 / span 3; margin-top: 24px; }
+}
 .pool { border-top: 1px solid var(--line-2); padding-top: clamp(20px, 3vw, 32px); }
 .pool__switch { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
 .pool__opt { all: unset; cursor: pointer; min-height: 44px; padding: 0 18px; display: inline-flex; align-items: center; border-radius: 999px; font: 600 0.92rem var(--sans); color: var(--text-3); transition: color 160ms ease, background-color 200ms ease; }
